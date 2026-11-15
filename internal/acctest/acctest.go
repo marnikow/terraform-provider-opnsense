@@ -169,6 +169,15 @@ func endpointAvailable(t *testing.T, apiPath string) bool {
 	return resp.StatusCode == http.StatusOK
 }
 
+// BindPreCheck skips the test when the os-bind plugin is not installed.
+func BindPreCheck(t *testing.T) {
+	t.Helper()
+	AccPreCheck(t)
+	if !endpointAvailable(t, "/api/bind/general/get") {
+		t.Skip("os-bind plugin not installed (GET /api/bind/general/get did not return 200)")
+	}
+}
+
 // KeaDdnsPreCheck skips the test when the OPNsense version has no Kea DDNS
 // support (KeaDdns model, /api/kea/ddns/*).
 func KeaDdnsPreCheck(t *testing.T) {

@@ -158,6 +158,10 @@ func TestAccResourceName(t *testing.T) {
 
 Each test must cover Create, Read, Update, Delete (automatic), and ImportState.
 
+### Optional Features and Plugins in Acceptance Tests
+
+The CI VM runs a stock OPNsense image without plugins. Tests for plugin-backed services or for features that only exist on newer OPNsense releases must skip cleanly via a pre-check in `internal/acctest` that probes the API (`endpointAvailable`), e.g. `acctest.BindPreCheck` (os-bind plugin) and `acctest.KeaDdnsPreCheck` (Kea DDNS, `/api/kea/ddns/*`). Use them as the `PreCheck` of the test case.
+
 ### Documentation Generation
 
 Docs in `docs/` are auto-generated from schema `MarkdownDescription` fields via `tfplugindocs` (triggered by `//go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs` in `main.go`). Always run `make docs` and commit the result after schema changes.
