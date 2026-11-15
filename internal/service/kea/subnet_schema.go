@@ -372,3 +372,21 @@ func convertSubnetStructToSchema(d *kea.SubnetV4) (*subnetResourceModel, error) 
 
 	return model, nil
 }
+
+// copySubnetV4Ddns copies the DDNS fields from src to dst. The deprecated
+// opnsense_kea_subnet resource does not expose them, so its updates must
+// preserve whatever is configured upstream.
+func copySubnetV4Ddns(dst, src *kea.SubnetV4) {
+	dst.DdnsForwardZone = src.DdnsForwardZone
+	dst.DdnsReverseZone = src.DdnsReverseZone
+	dst.DdnsQualifyingSuffix = src.DdnsQualifyingSuffix
+	dst.DdnsDnsServer = src.DdnsDnsServer
+	dst.DdnsDnsPort = src.DdnsDnsPort
+	dst.DdnsDomainKeyName = src.DdnsDomainKeyName
+	dst.DdnsDomainKeySecret = src.DdnsDomainKeySecret
+	dst.DdnsDomainKeyAlgorithm = src.DdnsDomainKeyAlgorithm
+	dst.DdnsOverrideNoUpdate = src.DdnsOverrideNoUpdate
+	dst.DdnsOverrideClientUpdate = src.DdnsOverrideClientUpdate
+	dst.DdnsUpdateOnRenew = src.DdnsUpdateOnRenew
+	dst.DdnsConflictResolutionMode = src.DdnsConflictResolutionMode
+}

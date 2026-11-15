@@ -4,18 +4,29 @@ import (
 	"context"
 	"strings"
 
+	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/kea"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
+
+// ddnsKeyAlgorithms are the TSIG algorithms Kea accepts (KeaDhcpv4.xml).
+var ddnsKeyAlgorithms = []string{"hmac-md5", "hmac-sha1", "hmac-sha224", "hmac-sha256", "hmac-sha384", "hmac-sha512"}
+
+// ddnsConflictResolutionModes are the non-default conflict resolution modes;
+// "" selects the Kea default (check-with-dhcid).
+var ddnsConflictResolutionModes = []string{"no-check-with-dhcid", "check-exists-with-dhcid", "no-check-without-dhcid"}
 
 // dhcpv4SubnetResourceModel describes the resource data model.
 type dhcpv4SubnetResourceModel struct {
@@ -39,6 +50,19 @@ type dhcpv4SubnetResourceModel struct {
 	NextServer   types.String `tfsdk:"next_server"`
 	TFTPServer   types.String `tfsdk:"tftp_server"`
 	TFTPBootfile types.String `tfsdk:"tftp_bootfile"`
+
+	DdnsForwardZone            types.String `tfsdk:"ddns_forward_zone"`
+	DdnsReverseZone            types.String `tfsdk:"ddns_reverse_zone"`
+	DdnsQualifyingSuffix       types.String `tfsdk:"ddns_qualifying_suffix"`
+	DdnsDnsServer              types.String `tfsdk:"ddns_dns_server"`
+	DdnsDnsPort                types.Int64  `tfsdk:"ddns_dns_port"`
+	DdnsDomainKeyName          types.String `tfsdk:"ddns_domain_key_name"`
+	DdnsDomainKeySecret        types.String `tfsdk:"ddns_domain_key_secret"`
+	DdnsDomainKeyAlgorithm     types.String `tfsdk:"ddns_domain_key_algorithm"`
+	DdnsOverrideNoUpdate       types.Bool   `tfsdk:"ddns_override_no_update"`
+	DdnsOverrideClientUpdate   types.Bool   `tfsdk:"ddns_override_client_update"`
+	DdnsUpdateOnRenew          types.Bool   `tfsdk:"ddns_update_on_renew"`
+	DdnsConflictResolutionMode types.String `tfsdk:"ddns_conflict_resolution_mode"`
 
 	Description types.String `tfsdk:"description"`
 
@@ -156,6 +180,85 @@ func dhcpv4SubnetResourceSchema() schema.Schema {
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
 			},
+			"ddns_forward_zone": schema.StringAttribute{
+				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet (e.g. `\"lan.example.com\"`). Must be set together with `ddns_dns_server`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"ddns_reverse_zone": schema.StringAttribute{
+				MarkdownDescription: "Reverse DNS zone that Kea sends PTR updates to for this subnet (e.g. `\"1.168.192.in-addr.arpa\"`). Leave empty to skip reverse updates. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"ddns_qualifying_suffix": schema.StringAttribute{
+				MarkdownDescription: "Suffix appended to partial client hostnames to build the fully qualified name used in DNS updates. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"ddns_dns_server": schema.StringAttribute{
+				MarkdownDescription: "IP address of the authoritative DNS server that receives the dynamic DNS updates. Must be set together with `ddns_forward_zone`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"ddns_dns_port": schema.Int64Attribute{
+				MarkdownDescription: "Port of the DNS server that receives the dynamic DNS updates. Set to `-1` to use the default port (53). Defaults to `-1`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             int64default.StaticInt64(-1),
+			},
+			"ddns_domain_key_name": schema.StringAttribute{
+				MarkdownDescription: "Name of the TSIG key used to sign the dynamic DNS updates. Must be set together with `ddns_domain_key_secret`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"ddns_domain_key_secret": schema.StringAttribute{
+				MarkdownDescription: "Base64 encoded TSIG secret used to sign the dynamic DNS updates. Must be set together with `ddns_domain_key_name`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Sensitive:           true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"ddns_domain_key_algorithm": schema.StringAttribute{
+				MarkdownDescription: "TSIG algorithm of the key, required when a TSIG secret is set. One of `\"hmac-md5\"`, `\"hmac-sha1\"`, `\"hmac-sha224\"`, `\"hmac-sha256\"`, `\"hmac-sha384\"`, `\"hmac-sha512\"`. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.OneOf(append([]string{""}, ddnsKeyAlgorithms...)...),
+				},
+			},
+			"ddns_override_no_update": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, Kea updates DNS even if the client asked the server not to (FQDN option N flag). Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"ddns_override_client_update": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, Kea performs the forward DNS update itself even if the client asked to do it (FQDN option S flag). Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"ddns_update_on_renew": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, Kea sends DNS updates on every lease renewal instead of only when the lease is new or its name changed. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"ddns_conflict_resolution_mode": schema.StringAttribute{
+				MarkdownDescription: "How Kea resolves conflicts with existing DNS entries. One of `\"no-check-with-dhcid\"`, `\"check-exists-with-dhcid\"`, `\"no-check-without-dhcid\"`, or `\"\"` for the Kea default (`check-with-dhcid`). Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{
+					stringvalidator.OneOf(append([]string{""}, ddnsConflictResolutionModes...)...),
+				},
+			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
 				Optional:            true,
@@ -256,6 +359,55 @@ func dhcpv4SubnetDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Boot filename to request.",
 				Computed:            true,
 			},
+			"ddns_forward_zone": dschema.StringAttribute{
+				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet.",
+				Computed:            true,
+			},
+			"ddns_reverse_zone": dschema.StringAttribute{
+				MarkdownDescription: "Reverse DNS zone that Kea sends PTR updates to for this subnet.",
+				Computed:            true,
+			},
+			"ddns_qualifying_suffix": dschema.StringAttribute{
+				MarkdownDescription: "Suffix appended to partial client hostnames in DNS updates.",
+				Computed:            true,
+			},
+			"ddns_dns_server": dschema.StringAttribute{
+				MarkdownDescription: "IP address of the DNS server that receives the dynamic DNS updates.",
+				Computed:            true,
+			},
+			"ddns_dns_port": dschema.Int64Attribute{
+				MarkdownDescription: "Port of the DNS server that receives the dynamic DNS updates (`-1` means the default port).",
+				Computed:            true,
+			},
+			"ddns_domain_key_name": dschema.StringAttribute{
+				MarkdownDescription: "Name of the TSIG key used to sign the dynamic DNS updates.",
+				Computed:            true,
+			},
+			"ddns_domain_key_secret": dschema.StringAttribute{
+				MarkdownDescription: "Base64 encoded TSIG secret used to sign the dynamic DNS updates.",
+				Computed:            true,
+				Sensitive:           true,
+			},
+			"ddns_domain_key_algorithm": dschema.StringAttribute{
+				MarkdownDescription: "TSIG algorithm of the key.",
+				Computed:            true,
+			},
+			"ddns_override_no_update": dschema.BoolAttribute{
+				MarkdownDescription: "Whether Kea updates DNS even if the client asked it not to.",
+				Computed:            true,
+			},
+			"ddns_override_client_update": dschema.BoolAttribute{
+				MarkdownDescription: "Whether Kea performs the forward DNS update even if the client asked to do it.",
+				Computed:            true,
+			},
+			"ddns_update_on_renew": dschema.BoolAttribute{
+				MarkdownDescription: "Whether Kea sends DNS updates on every lease renewal.",
+				Computed:            true,
+			},
+			"ddns_conflict_resolution_mode": dschema.StringAttribute{
+				MarkdownDescription: "How Kea resolves conflicts with existing DNS entries (`\"\"` is the Kea default).",
+				Computed:            true,
+			},
 			"description": dschema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
 				Computed:            true,
@@ -291,7 +443,19 @@ func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.Subne
 			TftpServerName:    d.TFTPServer.ValueString(),
 			BootFileName:      d.TFTPBootfile.ValueString(),
 		},
-		Description: d.Description.ValueString(),
+		DdnsForwardZone:            d.DdnsForwardZone.ValueString(),
+		DdnsReverseZone:            d.DdnsReverseZone.ValueString(),
+		DdnsQualifyingSuffix:       d.DdnsQualifyingSuffix.ValueString(),
+		DdnsDnsServer:              d.DdnsDnsServer.ValueString(),
+		DdnsDnsPort:                tools.Int64ToStringNegative(d.DdnsDnsPort.ValueInt64()),
+		DdnsDomainKeyName:          d.DdnsDomainKeyName.ValueString(),
+		DdnsDomainKeySecret:        d.DdnsDomainKeySecret.ValueString(),
+		DdnsDomainKeyAlgorithm:     api.SelectedMap(d.DdnsDomainKeyAlgorithm.ValueString()),
+		DdnsOverrideNoUpdate:       tools.BoolToString(d.DdnsOverrideNoUpdate.ValueBool()),
+		DdnsOverrideClientUpdate:   tools.BoolToString(d.DdnsOverrideClientUpdate.ValueBool()),
+		DdnsUpdateOnRenew:          tools.BoolToString(d.DdnsUpdateOnRenew.ValueBool()),
+		DdnsConflictResolutionMode: api.SelectedMap(d.DdnsConflictResolutionMode.ValueString()),
+		Description:                d.Description.ValueString(),
 	}, nil
 }
 
@@ -311,6 +475,19 @@ func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceMo
 		TFTPServer:        types.StringValue(d.OptionData.TftpServerName),
 		TFTPBootfile:      types.StringValue(d.OptionData.BootFileName),
 		Description:       types.StringValue(d.Description),
+
+		DdnsForwardZone:            types.StringValue(d.DdnsForwardZone),
+		DdnsReverseZone:            types.StringValue(d.DdnsReverseZone),
+		DdnsQualifyingSuffix:       types.StringValue(d.DdnsQualifyingSuffix),
+		DdnsDnsServer:              types.StringValue(d.DdnsDnsServer),
+		DdnsDnsPort:                types.Int64Value(tools.StringToInt64(d.DdnsDnsPort)),
+		DdnsDomainKeyName:          types.StringValue(d.DdnsDomainKeyName),
+		DdnsDomainKeySecret:        types.StringValue(d.DdnsDomainKeySecret),
+		DdnsDomainKeyAlgorithm:     types.StringValue(string(d.DdnsDomainKeyAlgorithm)),
+		DdnsOverrideNoUpdate:       types.BoolValue(tools.StringToBool(d.DdnsOverrideNoUpdate)),
+		DdnsOverrideClientUpdate:   types.BoolValue(tools.StringToBool(d.DdnsOverrideClientUpdate)),
+		DdnsUpdateOnRenew:          types.BoolValue(tools.StringToBool(d.DdnsUpdateOnRenew)),
+		DdnsConflictResolutionMode: types.StringValue(string(d.DdnsConflictResolutionMode)),
 	}
 
 	v, _ := types.SetValue(

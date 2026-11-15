@@ -141,3 +141,40 @@ func setKeaDhcpv6Interface(t *testing.T, uri, key, secret, iface string) error {
 	}
 	return nil
 }
+
+// endpointAvailable reports whether a GET on the given API path returns 200.
+// OPNsense answers 404 for controllers that are not installed.
+func endpointAvailable(t *testing.T, apiPath string) bool {
+	t.Helper()
+
+	req, err := http.NewRequest(http.MethodGet, os.Getenv("OPNSENSE_URI")+apiPath, nil)
+	if err != nil {
+		t.Fatalf("new request: %s", err)
+	}
+	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString(
+		[]byte(os.Getenv("OPNSENSE_API_KEY")+":"+os.Getenv("OPNSENSE_API_SECRET"))))
+
+	client := &http.Client{Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{
+			InsecureSkipVerify: os.Getenv("OPNSENSE_ALLOW_INSECURE") == "true",
+		},
+	}}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("probe %s: %s", apiPath, err)
+	}
+	defer resp.Body.Close()
+
+	return resp.StatusCode == http.StatusOK
+}
+
+// KeaDdnsPreCheck skips the test when the OPNsense version has no Kea DDNS
+// support (KeaDdns model, /api/kea/ddns/*).
+func KeaDdnsPreCheck(t *testing.T) {
+	t.Helper()
+	AccPreCheck(t)
+	if !endpointAvailable(t, "/api/kea/ddns/get") {
+		t.Skip("Kea DDNS not supported by this OPNsense version (GET /api/kea/ddns/get did not return 200)")
+	}
+}
