@@ -70,6 +70,8 @@ internal/service/<service>/
 1. Create `<resource>_resource.go`, `<resource>_data_source.go`, `<resource>_schema.go`, `<resource>_test.go`
 2. Register factory functions in the service's existing `exports.go`
 
+A provider service does not have to match the opnsense-go package one-to-one: `opnsense_interfaces_group` lives in `internal/service/interfaces` (it is an interface concept in the UI) but uses `firewall.Group` from opnsense-go, because the OPNsense API is `/api/firewall/group/*` (model `OPNsense/Firewall/Group`).
+
 ### Adding a New Service
 
 1. Create `internal/service/<newservice>/` with all resource files plus `exports.go`
