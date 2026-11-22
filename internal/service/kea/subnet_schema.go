@@ -374,10 +374,12 @@ func convertSubnetStructToSchema(d *kea.SubnetV4) (*subnetResourceModel, error) 
 }
 
 // copySubnetV4Unmodelled copies the fields the deprecated opnsense_kea_subnet
-// resource does not expose (DDNS, custom options) from src to dst, so its
-// updates preserve whatever is configured upstream.
+// resource does not expose (DDNS, custom options, allocator, ping check) from
+// src to dst, so its updates preserve whatever is configured upstream.
 func copySubnetV4Unmodelled(dst, src *kea.SubnetV4) {
 	dst.Option = src.Option
+	dst.Allocator = src.Allocator
+	dst.PingCheck = src.PingCheck
 	dst.DdnsForwardZone = src.DdnsForwardZone
 	dst.DdnsReverseZone = src.DdnsReverseZone
 	dst.DdnsQualifyingSuffix = src.DdnsQualifyingSuffix

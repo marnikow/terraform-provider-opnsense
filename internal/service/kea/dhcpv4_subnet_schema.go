@@ -53,6 +53,9 @@ type dhcpv4SubnetResourceModel struct {
 
 	Options types.Set `tfsdk:"options"`
 
+	Allocator types.String `tfsdk:"allocator"`
+	PingCheck types.Bool   `tfsdk:"ping_check"`
+
 	DdnsForwardZone            types.String `tfsdk:"ddns_forward_zone"`
 	DdnsReverseZone            types.String `tfsdk:"ddns_reverse_zone"`
 	DdnsQualifyingSuffix       types.String `tfsdk:"ddns_qualifying_suffix"`
@@ -188,6 +191,19 @@ func dhcpv4SubnetResourceSchema() schema.Schema {
 				Computed:            true,
 				ElementType:         types.StringType,
 				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
+			},
+			"allocator": schema.StringAttribute{
+				MarkdownDescription: "Allocator method to use when offering leases to clients: `iterative`, `random` or `flq` (free lease queue). Set to `\"\"` to use the Kea default. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{stringvalidator.OneOf("", "iterative", "random", "flq")},
+			},
+			"ping_check": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, the DHCP server pings an address to make sure it is not in use before allocating it to a host. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
 			},
 			"ddns_forward_zone": schema.StringAttribute{
 				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet (e.g. `\"lan.example.com\"`). Must be set together with `ddns_dns_server`. Defaults to `\"\"`.",
@@ -373,6 +389,14 @@ func dhcpv4SubnetDataSourceSchema() dschema.Schema {
 				Computed:            true,
 				ElementType:         types.StringType,
 			},
+			"allocator": dschema.StringAttribute{
+				MarkdownDescription: "Allocator method used when offering leases to clients (`\"\"` for the Kea default).",
+				Computed:            true,
+			},
+			"ping_check": dschema.BoolAttribute{
+				MarkdownDescription: "Whether the DHCP server pings an address before allocating it.",
+				Computed:            true,
+			},
 			"ddns_forward_zone": dschema.StringAttribute{
 				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet.",
 				Computed:            true,
@@ -463,6 +487,8 @@ func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.Subne
 			BootFileName:      d.TFTPBootfile.ValueString(),
 		},
 		Option:                     api.SelectedMapList(options),
+		Allocator:                  api.SelectedMap(d.Allocator.ValueString()),
+		PingCheck:                  tools.BoolToString(d.PingCheck.ValueBool()),
 		DdnsForwardZone:            d.DdnsForwardZone.ValueString(),
 		DdnsReverseZone:            d.DdnsReverseZone.ValueString(),
 		DdnsQualifyingSuffix:       d.DdnsQualifyingSuffix.ValueString(),
@@ -496,6 +522,8 @@ func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceMo
 		TFTPBootfile:      types.StringValue(d.OptionData.BootFileName),
 		Description:       types.StringValue(d.Description),
 		Options:           tools.StringSliceToSet(d.Option),
+		Allocator:         types.StringValue(d.Allocator.String()),
+		PingCheck:         types.BoolValue(tools.StringToBool(d.PingCheck)),
 
 		DdnsForwardZone:            types.StringValue(d.DdnsForwardZone),
 		DdnsReverseZone:            types.StringValue(d.DdnsReverseZone),

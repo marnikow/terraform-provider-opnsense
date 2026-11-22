@@ -106,6 +106,7 @@ resource "opnsense_kea_dhcpv4_subnet" "ddns" {
 
 ### Optional
 
+- `allocator` (String) Allocator method to use when offering leases to clients: `iterative`, `random` or `flq` (free lease queue). Set to `""` to use the Kea default. Defaults to `""`.
 - `auto_collect` (Boolean) Automatically update option data from the GUI for relevant attributes. When set, values for `routers`, `dns_servers` and `ntp_servers` will be ignored. Defaults to `true`.
 - `ddns_conflict_resolution_mode` (String) How Kea resolves conflicts with existing DNS entries. One of `"no-check-with-dhcid"`, `"check-exists-with-dhcid"`, `"no-check-without-dhcid"`, or `""` for the Kea default (`check-with-dhcid`). Defaults to `""`.
 - `ddns_dns_port` (Number) Port of the DNS server that receives the dynamic DNS updates. Set to `-1` to use the default port (53). Defaults to `-1`.
@@ -127,6 +128,7 @@ resource "opnsense_kea_dhcpv4_subnet" "ddns" {
 - `next_server` (String) Next server IP address. Defaults to `""`.
 - `ntp_servers` (Set of String) Set of IP addresses indicating NTP (RFC 5905) servers available to the client. Defaults to `[]`.
 - `options` (Set of String) Set of custom option IDs (`opnsense_kea_dhcpv4_option`) to offer to the clients of this subnet. Defaults to `[]`.
+- `ping_check` (Boolean) When enabled, the DHCP server pings an address to make sure it is not in use before allocating it to a host. Defaults to `false`.
 - `pools` (Set of String) Set of pools in range or subnet format (e.g. `"192.168.0.100 - 192.168.0.200"` , `"192.0.2.64/26"`). Defaults to `[]`.
 - `routers` (Set of String) Default gateways to offer to the clients. Defaults to `[]`.
 - `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. Defaults to `[]`. (see [below for nested schema](#nestedatt--static_routes))

@@ -24,6 +24,8 @@ func TestAccKeaDhcpv4OptionResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_option.test", "force", "false"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_option.test", "match_code", "-1"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "options.#", "1"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ping_check", "false"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "allocator", ""),
 					resource.TestCheckTypeSetElemAttrPair("opnsense_kea_dhcpv4_subnet.test", "options.*", "opnsense_kea_dhcpv4_option.test", "id"),
 					resource.TestCheckResourceAttr("data.opnsense_kea_dhcpv4_option.test", "description", "tf test option 43"),
 				),
@@ -43,6 +45,8 @@ func TestAccKeaDhcpv4OptionResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_option.test", "match_code", "60"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_option.test", "match_encoding", "string"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_option.test", "match_data", "ubnt"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ping_check", "true"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "allocator", "random"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
@@ -51,6 +55,10 @@ func TestAccKeaDhcpv4OptionResource(t *testing.T) {
 }
 
 func testAccKeaDhcpv4OptionConfig(data string, force bool, matchData string) string {
+	allocator := ""
+	if force {
+		allocator = "random"
+	}
 	match := ""
 	if matchData != "" {
 		match = fmt.Sprintf(`
@@ -69,11 +77,13 @@ resource "opnsense_kea_dhcpv4_option" "test" {
 resource "opnsense_kea_dhcpv4_subnet" "test" {
   subnet      = "192.168.203.0/24"
   options     = [opnsense_kea_dhcpv4_option.test.id]
+  ping_check  = %[2]t
+  allocator   = %[4]q
   description = "tf test subnet with option"
 }
 
 data "opnsense_kea_dhcpv4_option" "test" {
   id = opnsense_kea_dhcpv4_option.test.id
 }
-`, data, force, match)
+`, data, force, match, allocator)
 }

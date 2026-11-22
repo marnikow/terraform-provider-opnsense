@@ -26,6 +26,7 @@ data "opnsense_kea_dhcpv4_subnet" "example" {
 
 ### Read-Only
 
+- `allocator` (String) Allocator method used when offering leases to clients (`""` for the Kea default).
 - `auto_collect` (Boolean) Automatically update option data from the GUI for relevant attributes.
 - `ddns_conflict_resolution_mode` (String) How Kea resolves conflicts with existing DNS entries (`""` is the Kea default).
 - `ddns_dns_port` (Number) Port of the DNS server that receives the dynamic DNS updates (`-1` means the default port).
@@ -47,6 +48,7 @@ data "opnsense_kea_dhcpv4_subnet" "example" {
 - `next_server` (String) Next server IP address.
 - `ntp_servers` (Set of String) Set of IP addresses indicating NTP servers available to the client.
 - `options` (Set of String) Set of custom option IDs offered to the clients of this subnet.
+- `ping_check` (Boolean) Whether the DHCP server pings an address before allocating it.
 - `pools` (Set of String) Set of pools in range or subnet format.
 - `routers` (Set of String) Default gateways to offer to the clients.
 - `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. (see [below for nested schema](#nestedatt--static_routes))
