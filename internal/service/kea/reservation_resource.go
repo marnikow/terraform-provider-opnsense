@@ -164,6 +164,17 @@ func (r *reservationResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
+	// This deprecated resource does not model custom options. Carry the
+	// current upstream value over so an update does not clear options
+	// configured elsewhere (GUI or opnsense_kea_dhcpv4_reservation).
+	current, err := r.client.Kea().GetReservationV4(ctx, data.Id.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error",
+			fmt.Sprintf("Unable to read reservation before update, got error: %s", err))
+		return
+	}
+	res.Option = current.Option
+
 	// Update res in unbound
 	err = r.client.Kea().UpdateReservationV4(ctx, data.Id.ValueString(), res)
 	if err != nil {

@@ -22,6 +22,8 @@ type dhcpv6ReservationResourceModel struct {
 	Hostname     types.String `tfsdk:"hostname"`
 	DomainSearch types.Set    `tfsdk:"domain_search"`
 
+	Options types.Set `tfsdk:"options"`
+
 	Description types.String `tfsdk:"description"`
 
 	Id types.String `tfsdk:"id"`
@@ -52,6 +54,13 @@ func dhcpv6ReservationResourceSchema() schema.Schema {
 			},
 			"domain_search": schema.SetAttribute{
 				MarkdownDescription: "Domain search list. Defaults to `[]`.",
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
+			},
+			"options": schema.SetAttribute{
+				MarkdownDescription: "Set of custom option IDs (`opnsense_kea_dhcpv6_option`) to offer to this client. Defaults to `[]`.",
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,
@@ -104,6 +113,11 @@ func dhcpv6ReservationDataSourceSchema() dschema.Schema {
 				Computed:            true,
 				ElementType:         types.StringType,
 			},
+			"options": dschema.SetAttribute{
+				MarkdownDescription: "Set of custom option IDs offered to this client.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
 			"description": dschema.StringAttribute{
 				MarkdownDescription: "Optional description.",
 				Computed:            true,
@@ -113,7 +127,13 @@ func dhcpv6ReservationDataSourceSchema() dschema.Schema {
 }
 
 func convertDhcpv6ReservationSchemaToStruct(d *dhcpv6ReservationResourceModel) (*kea.ReservationV6, error) {
+	options := []string{}
+	if !d.Options.IsNull() && !d.Options.IsUnknown() {
+		options = tools.SetToStringSlice(d.Options)
+	}
+
 	return &kea.ReservationV6{
+		Option:       api.SelectedMapList(options),
 		Subnet:       api.SelectedMap(d.SubnetId.ValueString()),
 		IpAddress:    d.IpAddress.ValueString(),
 		DUID:         d.DUID.ValueString(),
@@ -125,6 +145,7 @@ func convertDhcpv6ReservationSchemaToStruct(d *dhcpv6ReservationResourceModel) (
 
 func convertDhcpv6ReservationStructToSchema(d *kea.ReservationV6) (*dhcpv6ReservationResourceModel, error) {
 	return &dhcpv6ReservationResourceModel{
+		Options:      tools.StringSliceToSet(d.Option),
 		SubnetId:     types.StringValue(d.Subnet.String()),
 		IpAddress:    types.StringValue(d.IpAddress),
 		DUID:         types.StringValue(d.DUID),

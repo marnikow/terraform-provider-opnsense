@@ -27,6 +27,7 @@ func TestAccKeaDhcpv4OptionResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ping_check", "false"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "allocator", ""),
 					resource.TestCheckTypeSetElemAttrPair("opnsense_kea_dhcpv4_subnet.test", "options.*", "opnsense_kea_dhcpv4_option.test", "id"),
+					resource.TestCheckTypeSetElemAttrPair("opnsense_kea_dhcpv4_reservation.test", "options.*", "opnsense_kea_dhcpv4_option.test", "id"),
 					resource.TestCheckResourceAttr("data.opnsense_kea_dhcpv4_option.test", "description", "tf test option 43"),
 				),
 			},
@@ -80,6 +81,14 @@ resource "opnsense_kea_dhcpv4_subnet" "test" {
   ping_check  = %[2]t
   allocator   = %[4]q
   description = "tf test subnet with option"
+}
+
+resource "opnsense_kea_dhcpv4_reservation" "test" {
+  subnet_id   = opnsense_kea_dhcpv4_subnet.test.id
+  ip_address  = "192.168.203.10"
+  mac_address = "aa:bb:cc:dd:ee:10"
+  options     = [opnsense_kea_dhcpv4_option.test.id]
+  description = "tf test reservation with option"
 }
 
 data "opnsense_kea_dhcpv4_option" "test" {

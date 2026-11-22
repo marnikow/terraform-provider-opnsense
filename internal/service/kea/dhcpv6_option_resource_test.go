@@ -23,6 +23,7 @@ func TestAccKeaDhcpv6OptionResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_option.test", "match_code", "-1"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv6_subnet.test", "options.#", "1"),
 					resource.TestCheckTypeSetElemAttrPair("opnsense_kea_dhcpv6_subnet.test", "options.*", "opnsense_kea_dhcpv6_option.test", "id"),
+					resource.TestCheckTypeSetElemAttrPair("opnsense_kea_dhcpv6_reservation.test", "options.*", "opnsense_kea_dhcpv6_option.test", "id"),
 					resource.TestCheckResourceAttr("data.opnsense_kea_dhcpv6_option.test", "description", "tf test option 23"),
 				),
 			},
@@ -57,6 +58,14 @@ resource "opnsense_kea_dhcpv6_subnet" "test" {
   interface   = "wan"
   options     = [opnsense_kea_dhcpv6_option.test.id]
   description = "tf test subnet with option"
+}
+
+resource "opnsense_kea_dhcpv6_reservation" "test" {
+  subnet_id   = opnsense_kea_dhcpv6_subnet.test.id
+  ip_address  = "fd00:203::10"
+  duid        = "00:01:00:01:2a:2b:2c:2d:aa:bb:cc:dd:ee:10"
+  options     = [opnsense_kea_dhcpv6_option.test.id]
+  description = "tf test reservation with option"
 }
 
 data "opnsense_kea_dhcpv6_option" "test" {

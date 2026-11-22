@@ -3,9 +3,11 @@ package kea
 import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/kea"
+	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -18,6 +20,8 @@ type dhcpv4ReservationResourceModel struct {
 	IpAddress  types.String `tfsdk:"ip_address"`
 	MacAddress types.String `tfsdk:"mac_address"`
 	Hostname   types.String `tfsdk:"hostname"`
+
+	Options types.Set `tfsdk:"options"`
 
 	Description types.String `tfsdk:"description"`
 
@@ -46,6 +50,13 @@ func dhcpv4ReservationResourceSchema() schema.Schema {
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
+			},
+			"options": schema.SetAttribute{
+				MarkdownDescription: "Set of custom option IDs (`opnsense_kea_dhcpv4_option`) to offer to this client. Defaults to `[]`.",
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
 			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
@@ -89,6 +100,11 @@ func dhcpv4ReservationDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Hostname to offer to the client.",
 				Computed:            true,
 			},
+			"options": dschema.SetAttribute{
+				MarkdownDescription: "Set of custom option IDs offered to this client.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
 			"description": dschema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
 				Computed:            true,
@@ -98,7 +114,13 @@ func dhcpv4ReservationDataSourceSchema() dschema.Schema {
 }
 
 func convertDhcpv4ReservationSchemaToStruct(d *dhcpv4ReservationResourceModel) (*kea.ReservationV4, error) {
+	options := []string{}
+	if !d.Options.IsNull() && !d.Options.IsUnknown() {
+		options = tools.SetToStringSlice(d.Options)
+	}
+
 	return &kea.ReservationV4{
+		Option:      api.SelectedMapList(options),
 		Subnet:      api.SelectedMap(d.SubnetId.ValueString()),
 		IpAddress:   d.IpAddress.ValueString(),
 		HwAddress:   d.MacAddress.ValueString(),
@@ -109,6 +131,7 @@ func convertDhcpv4ReservationSchemaToStruct(d *dhcpv4ReservationResourceModel) (
 
 func convertDhcpv4ReservationStructToSchema(d *kea.ReservationV4) (*dhcpv4ReservationResourceModel, error) {
 	return &dhcpv4ReservationResourceModel{
+		Options:     tools.StringSliceToSet(d.Option),
 		SubnetId:    types.StringValue(d.Subnet.String()),
 		IpAddress:   types.StringValue(d.IpAddress),
 		MacAddress:  types.StringValue(d.HwAddress),

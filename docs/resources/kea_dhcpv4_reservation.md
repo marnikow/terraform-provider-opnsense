@@ -40,6 +40,7 @@ resource "opnsense_kea_dhcpv4_subnet" "lan" {
 
 - `description` (String) Optional description here for your reference (not parsed).
 - `hostname` (String) Hostname to offer to the client. Defaults to `""`.
+- `options` (Set of String) Set of custom option IDs (`opnsense_kea_dhcpv4_option`) to offer to this client. Defaults to `[]`.
 
 ### Read-Only
 
