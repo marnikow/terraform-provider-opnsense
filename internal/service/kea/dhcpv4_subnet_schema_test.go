@@ -118,12 +118,35 @@ func TestConvertDhcpv4SubnetStructToSchemaDdns(t *testing.T) {
 	}
 }
 
-func TestCopySubnetV4Ddns(t *testing.T) {
-	src := &kea.SubnetV4{DdnsForwardZone: "lan.example.com", DdnsDomainKeySecret: "c2VjcmV0", DdnsDnsPort: "53530"}
+func TestCopySubnetV4Unmodelled(t *testing.T) {
+	src := &kea.SubnetV4{DdnsForwardZone: "lan.example.com", DdnsDomainKeySecret: "c2VjcmV0", DdnsDnsPort: "53530",
+		Option: api.SelectedMapList{"option-uuid"}}
 	dst := &kea.SubnetV4{Subnet: "192.0.2.0/24"}
-	copySubnetV4Ddns(dst, src)
+	copySubnetV4Unmodelled(dst, src)
 	if dst.Subnet != "192.0.2.0/24" || dst.DdnsForwardZone != "lan.example.com" ||
-		dst.DdnsDomainKeySecret != "c2VjcmV0" || dst.DdnsDnsPort != "53530" {
+		dst.DdnsDomainKeySecret != "c2VjcmV0" || dst.DdnsDnsPort != "53530" ||
+		len(dst.Option) != 1 || dst.Option[0] != "option-uuid" {
 		t.Fatalf("unexpected result: %+v", dst)
+	}
+}
+
+func TestConvertDhcpv4SubnetOptions(t *testing.T) {
+	model, err := convertDhcpv4SubnetStructToSchema(&kea.SubnetV4{Subnet: "192.0.2.0/24", Option: api.SelectedMapList{"a", "b"}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(model.Options.Elements()) != 2 {
+		t.Fatalf("expected 2 options, got %v", model.Options)
+	}
+	out, err := convertDhcpv4SubnetSchemaToStruct(model)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(out.Option) != 2 {
+		t.Fatalf("expected 2 options in struct, got %v", out.Option)
+	}
+	empty, _ := convertDhcpv4SubnetStructToSchema(&kea.SubnetV4{Subnet: "192.0.2.0/24", Option: api.SelectedMapList{""}})
+	if empty.Options.IsNull() || len(empty.Options.Elements()) != 0 {
+		t.Fatalf("expected an empty options set, got %v", empty.Options)
 	}
 }

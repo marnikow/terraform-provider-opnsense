@@ -126,6 +126,7 @@ resource "opnsense_kea_dhcpv4_subnet" "ddns" {
 - `match_client_id` (Boolean) By default, KEA uses client-identifiers instead of MAC addresses to locate clients, disabling this option changes back to matching on MAC address which is used by most dhcp implementations. Defaults to `true`.
 - `next_server` (String) Next server IP address. Defaults to `""`.
 - `ntp_servers` (Set of String) Set of IP addresses indicating NTP (RFC 5905) servers available to the client. Defaults to `[]`.
+- `options` (Set of String) Set of custom option IDs (`opnsense_kea_dhcpv4_option`) to offer to the clients of this subnet. Defaults to `[]`.
 - `pools` (Set of String) Set of pools in range or subnet format (e.g. `"192.168.0.100 - 192.168.0.200"` , `"192.0.2.64/26"`). Defaults to `[]`.
 - `routers` (Set of String) Default gateways to offer to the clients. Defaults to `[]`.
 - `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. Defaults to `[]`. (see [below for nested schema](#nestedatt--static_routes))

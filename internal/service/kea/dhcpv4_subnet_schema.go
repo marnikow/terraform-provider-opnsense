@@ -51,6 +51,8 @@ type dhcpv4SubnetResourceModel struct {
 	TFTPServer   types.String `tfsdk:"tftp_server"`
 	TFTPBootfile types.String `tfsdk:"tftp_bootfile"`
 
+	Options types.Set `tfsdk:"options"`
+
 	DdnsForwardZone            types.String `tfsdk:"ddns_forward_zone"`
 	DdnsReverseZone            types.String `tfsdk:"ddns_reverse_zone"`
 	DdnsQualifyingSuffix       types.String `tfsdk:"ddns_qualifying_suffix"`
@@ -179,6 +181,13 @@ func dhcpv4SubnetResourceSchema() schema.Schema {
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
+			},
+			"options": schema.SetAttribute{
+				MarkdownDescription: "Set of custom option IDs (`opnsense_kea_dhcpv4_option`) to offer to the clients of this subnet. Defaults to `[]`.",
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
 			},
 			"ddns_forward_zone": schema.StringAttribute{
 				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet (e.g. `\"lan.example.com\"`). Must be set together with `ddns_dns_server`. Defaults to `\"\"`.",
@@ -359,6 +368,11 @@ func dhcpv4SubnetDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Boot filename to request.",
 				Computed:            true,
 			},
+			"options": dschema.SetAttribute{
+				MarkdownDescription: "Set of custom option IDs offered to the clients of this subnet.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
 			"ddns_forward_zone": dschema.StringAttribute{
 				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet.",
 				Computed:            true,
@@ -426,6 +440,11 @@ func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.Subne
 			route.RouterIp.ValueString())
 	}
 
+	options := []string{}
+	if !d.Options.IsNull() && !d.Options.IsUnknown() {
+		options = tools.SetToStringSlice(d.Options)
+	}
+
 	return &kea.SubnetV4{
 		Subnet:                d.Subnet.ValueString(),
 		NextServer:            d.NextServer.ValueString(),
@@ -443,6 +462,7 @@ func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.Subne
 			TftpServerName:    d.TFTPServer.ValueString(),
 			BootFileName:      d.TFTPBootfile.ValueString(),
 		},
+		Option:                     api.SelectedMapList(options),
 		DdnsForwardZone:            d.DdnsForwardZone.ValueString(),
 		DdnsReverseZone:            d.DdnsReverseZone.ValueString(),
 		DdnsQualifyingSuffix:       d.DdnsQualifyingSuffix.ValueString(),
@@ -475,6 +495,7 @@ func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceMo
 		TFTPServer:        types.StringValue(d.OptionData.TftpServerName),
 		TFTPBootfile:      types.StringValue(d.OptionData.BootFileName),
 		Description:       types.StringValue(d.Description),
+		Options:           tools.StringSliceToSet(d.Option),
 
 		DdnsForwardZone:            types.StringValue(d.DdnsForwardZone),
 		DdnsReverseZone:            types.StringValue(d.DdnsReverseZone),
