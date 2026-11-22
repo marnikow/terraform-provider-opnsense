@@ -38,13 +38,42 @@ resource "opnsense_kea_dhcpv4_subnet" "lan" {
 
 ### Optional
 
+- `classless_static_routes` (Attributes Set) Classless static routes (option 121) that the client should install in its routing cache. Defaults to `[]`. (see [below for nested schema](#nestedatt--classless_static_routes))
+- `client_id` (String) Client identifier of the client, as colon-separated hex bytes (e.g. `"01:aa:bb:cc:dd:ee:ff"`). Defaults to `""`.
 - `description` (String) Optional description here for your reference (not parsed).
+- `dns_servers` (Set of String) DNS servers to offer to the client. Defaults to `[]`.
+- `domain_name` (String) Domain name to offer to the client. Defaults to `""`.
+- `domain_search` (Set of String) Search list of domain names the client uses to resolve unqualified names. Defaults to `[]`.
 - `hostname` (String) Hostname to offer to the client. Defaults to `""`.
+- `next_server` (String) Next server IP address (for network boot). Defaults to `""`.
+- `ntp_servers` (Set of String) NTP servers to offer to the client. Defaults to `[]`.
 - `options` (Set of String) Set of custom option IDs (`opnsense_kea_dhcpv4_option`) to offer to this client. Defaults to `[]`.
+- `routers` (Set of String) Default gateways to offer to the client. Defaults to `[]`.
+- `static_routes` (Attributes Set) Static routes that the client should install in its routing cache. Defaults to `[]`. (see [below for nested schema](#nestedatt--static_routes))
+- `tftp_bootfile` (String) Boot filename to request. Defaults to `""`.
+- `tftp_server` (String) TFTP server address or FQDN. Defaults to `""`.
+- `time_servers` (Set of String) RFC 868 time servers to offer to the client. Defaults to `[]`.
 
 ### Read-Only
 
 - `id` (String) UUID of the reservation.
+
+<a id="nestedatt--classless_static_routes"></a>
+### Nested Schema for `classless_static_routes`
+
+Required:
+
+- `destination_network` (String) Destination network in CIDR notation.
+- `router_ip` (String) Gateway IP for the route.
+
+
+<a id="nestedatt--static_routes"></a>
+### Nested Schema for `static_routes`
+
+Required:
+
+- `destination_ip` (String) Destination IP address for the route.
+- `router_ip` (String) Gateway IP for the route.
 
 ## Import
 

@@ -47,7 +47,9 @@ resource "opnsense_kea_dhcpv6_subnet" "lan" {
 - `description` (String) Optional description.
 - `domain_search` (Set of String) Domain search list. Defaults to `[]`.
 - `hostname` (String) Hostname to offer to the client. Defaults to `""`.
+- `hw_address` (String) MAC/Ether address of the client; for IPv6 a DUID is usually used instead. Defaults to `""`.
 - `options` (Set of String) Set of custom option IDs (`opnsense_kea_dhcpv6_option`) to offer to this client. Defaults to `[]`.
+- `prefix` (String) Prefix to reserve for prefix delegation, in CIDR notation (e.g. `"2001:db8:1::/56"`). Not used for a plain address reservation. Defaults to `""`.
 
 ### Read-Only
 
