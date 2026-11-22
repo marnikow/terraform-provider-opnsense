@@ -1,7 +1,11 @@
 package firewall
 
 import (
+	"github.com/browningluke/terraform-provider-opnsense/internal/validators"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"regexp"
+	"sort"
 
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/firewall"
@@ -40,8 +44,17 @@ type natResourceModel struct {
 	Destination *firewallLocation `tfsdk:"destination"`
 	Target      *firewallTarget   `tfsdk:"target"`
 
-	Log         types.Bool   `tfsdk:"log"`
-	Description types.String `tfsdk:"description"`
+	Log types.Bool `tfsdk:"log"`
+
+	NoSync                   types.Bool   `tfsdk:"no_sync"`
+	Categories               types.Set    `tfsdk:"categories"`
+	PoolOptions              types.String `tfsdk:"pool_options"`
+	PoolOptionsSourceHashKey types.String `tfsdk:"pool_options_source_hash_key"`
+	StaticNatPort            types.Bool   `tfsdk:"static_nat_port"`
+	EndpointIndependent      types.Bool   `tfsdk:"endpoint_independent"`
+	SetLocalTag              types.String `tfsdk:"set_local_tag"`
+	MatchLocalTag            types.String `tfsdk:"match_local_tag"`
+	Description              types.String `tfsdk:"description"`
 
 	Id types.String `tfsdk:"id"`
 }
@@ -195,6 +208,59 @@ func natResourceSchema() schema.Schema {
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
 			},
+			"no_sync": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, this rule is excluded from HA synchronization. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"categories": schema.SetAttribute{
+				MarkdownDescription: "For grouping purposes, provide the IDs of multiple categories here to organize items. Defaults to `[]`.",
+				Optional:            true,
+				Computed:            true,
+				ElementType:         types.StringType,
+				Default:             setdefault.StaticValue(tools.EmptySetValue(types.StringType)),
+				Validators:          []validator.Set{setvalidator.ValueStringsAre(validators.IsUUIDv4())},
+			},
+			"pool_options": schema.StringAttribute{
+				MarkdownDescription: "How traffic is distributed when multiple translation addresses are used: `round-robin`, `round-robin sticky-address`, `random`, `random sticky-address`, `source-hash` or `bitmask`. `\"\"` uses the default (round-robin). Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators: []validator.String{stringvalidator.OneOf("", "round-robin", "round-robin sticky-address",
+					"random", "random sticky-address", "source-hash", "bitmask")},
+			},
+			"pool_options_source_hash_key": schema.StringAttribute{
+				MarkdownDescription: "Key that keeps source hash mappings stable across ruleset reloads (`pool_options = \"source-hash\"`): `0x` followed by 32 hexadecimal digits. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(`^(0x[0-9a-fA-F]{32})?$`), "must be 0x followed by 32 hexadecimal digits")},
+			},
+			"static_nat_port": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, the firewall does not modify the source port of TCP and UDP packets. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"endpoint_independent": schema.BoolAttribute{
+				MarkdownDescription: "When enabled, \"full-cone\" NAT is used: the NAT address and port are mapped to the same ones based on the UDP source. Defaults to `false`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"set_local_tag": schema.StringAttribute{
+				MarkdownDescription: "Tag packets matching this rule with this string, to match them in other NAT or filter rules. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
+			"match_local_tag": schema.StringAttribute{
+				MarkdownDescription: "Only match packets that are already tagged with this string. Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed). Must be between 1 and 255 characters. Must be a character in set `[a-zA-Z0-9 .]`.",
 				Optional:            true,
@@ -301,6 +367,14 @@ func natDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Log packets that are handled by this rule.",
 				Computed:            true,
 			},
+			"no_sync":                      dschema.BoolAttribute{MarkdownDescription: "Whether this rule is excluded from HA synchronization.", Computed: true},
+			"categories":                   dschema.SetAttribute{MarkdownDescription: "IDs of the categories of this rule.", Computed: true, ElementType: types.StringType},
+			"pool_options":                 dschema.StringAttribute{MarkdownDescription: "How traffic is distributed over multiple translation addresses (`\"\"` is round-robin).", Computed: true},
+			"pool_options_source_hash_key": dschema.StringAttribute{MarkdownDescription: "Key that keeps source hash mappings stable across ruleset reloads.", Computed: true},
+			"static_nat_port":              dschema.BoolAttribute{MarkdownDescription: "Whether the source port of TCP and UDP packets is kept.", Computed: true},
+			"endpoint_independent":         dschema.BoolAttribute{MarkdownDescription: "Whether \"full-cone\" NAT is used.", Computed: true},
+			"set_local_tag":                dschema.StringAttribute{MarkdownDescription: "Tag applied to packets matching this rule.", Computed: true},
+			"match_local_tag":              dschema.StringAttribute{MarkdownDescription: "Tag packets must already carry to match this rule.", Computed: true},
 			"description": dschema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
 				Computed:            true,
@@ -310,6 +384,12 @@ func natDataSourceSchema() dschema.Schema {
 }
 
 func convertNATSchemaToStruct(d *natResourceModel) (*firewall.NAT, error) {
+	categories := []string{}
+	if !d.Categories.IsNull() && !d.Categories.IsUnknown() {
+		categories = tools.SetToStringSlice(d.Categories)
+		sort.Strings(categories)
+	}
+
 	return &firewall.NAT{
 		Enabled:           tools.BoolToString(d.Enabled.ValueBool()),
 		DisableNAT:        tools.BoolToString(d.DisableNAT.ValueBool()),
@@ -327,6 +407,15 @@ func convertNATSchemaToStruct(d *natResourceModel) (*firewall.NAT, error) {
 		TargetPort:        d.Target.Port.ValueString(),
 		Log:               tools.BoolToString(d.Log.ValueBool()),
 		Description:       d.Description.ValueString(),
+
+		NoSync:                   tools.BoolToString(d.NoSync.ValueBool()),
+		Categories:               api.SelectedMapList(categories),
+		PoolOptions:              api.SelectedMap(d.PoolOptions.ValueString()),
+		PoolOptionsSourceHashKey: d.PoolOptionsSourceHashKey.ValueString(),
+		StaticNatPort:            tools.BoolToString(d.StaticNatPort.ValueBool()),
+		EndpointIndependent:      tools.BoolToString(d.EndpointIndependent.ValueBool()),
+		SetLocalTag:              d.SetLocalTag.ValueString(),
+		MatchLocalTag:            d.MatchLocalTag.ValueString(),
 	}, nil
 }
 
@@ -354,5 +443,14 @@ func convertNATStructToSchema(d *firewall.NAT) (*natResourceModel, error) {
 		},
 		Log:         types.BoolValue(tools.StringToBool(d.Log)),
 		Description: tools.StringOrNull(d.Description),
+
+		NoSync:                   types.BoolValue(tools.StringToBool(d.NoSync)),
+		Categories:               tools.StringSliceToSet(d.Categories),
+		PoolOptions:              types.StringValue(d.PoolOptions.String()),
+		PoolOptionsSourceHashKey: types.StringValue(d.PoolOptionsSourceHashKey),
+		StaticNatPort:            types.BoolValue(tools.StringToBool(d.StaticNatPort)),
+		EndpointIndependent:      types.BoolValue(tools.StringToBool(d.EndpointIndependent)),
+		SetLocalTag:              types.StringValue(d.SetLocalTag),
+		MatchLocalTag:            types.StringValue(d.MatchLocalTag),
 	}, nil
 }
