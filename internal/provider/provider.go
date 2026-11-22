@@ -10,6 +10,7 @@ import (
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/diagnostics"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/dnsmasq"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/dyndns"
+	"github.com/browningluke/terraform-provider-opnsense/internal/service/hostdiscovery"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/firewall"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/interfaces"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/ipsec"
@@ -19,6 +20,8 @@ import (
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/quagga"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/routes"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/routing"
+	"github.com/browningluke/terraform-provider-opnsense/internal/service/syslog"
+	"github.com/browningluke/terraform-provider-opnsense/internal/service/system"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/trust"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/unbound"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/wireguard"
@@ -297,6 +300,7 @@ func (p *opnsenseProvider) Resources(ctx context.Context) []func() resource.Reso
 		diagnostics.Resources(ctx),
 		dnsmasq.Resources(ctx),
 		dyndns.Resources(ctx),
+		hostdiscovery.Resources(ctx),
 		firewall.Resources(ctx),
 		interfaces.Resources(ctx),
 		ipsec.Resources(ctx),
@@ -306,6 +310,8 @@ func (p *opnsenseProvider) Resources(ctx context.Context) []func() resource.Reso
 		quagga.Resources(ctx),
 		routes.Resources(ctx),
 		routing.Resources(ctx),
+		syslog.Resources(ctx),
+		system.Resources(ctx),
 		trust.Resources(ctx),
 		unbound.Resources(ctx),
 		wireguard.Resources(ctx),
@@ -324,6 +330,7 @@ func (p *opnsenseProvider) DataSources(ctx context.Context) []func() datasource.
 		diagnostics.DataSources(ctx),
 		dnsmasq.DataSources(ctx),
 		dyndns.DataSources(ctx),
+		hostdiscovery.DataSources(ctx),
 		firewall.DataSources(ctx),
 		interfaces.DataSources(ctx),
 		ipsec.DataSources(ctx),
@@ -333,6 +340,8 @@ func (p *opnsenseProvider) DataSources(ctx context.Context) []func() datasource.
 		quagga.DataSources(ctx),
 		routes.DataSources(ctx),
 		routing.DataSources(ctx),
+		syslog.DataSources(ctx),
+		system.DataSources(ctx),
 		trust.DataSources(ctx),
 		unbound.DataSources(ctx),
 		wireguard.DataSources(ctx),
