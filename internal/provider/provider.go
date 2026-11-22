@@ -9,6 +9,7 @@ import (
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/bind"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/diagnostics"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/dnsmasq"
+	"github.com/browningluke/terraform-provider-opnsense/internal/service/dyndns"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/firewall"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/interfaces"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/ipsec"
@@ -295,6 +296,7 @@ func (p *opnsenseProvider) Resources(ctx context.Context) []func() resource.Reso
 		bind.Resources(ctx),
 		diagnostics.Resources(ctx),
 		dnsmasq.Resources(ctx),
+		dyndns.Resources(ctx),
 		firewall.Resources(ctx),
 		interfaces.Resources(ctx),
 		ipsec.Resources(ctx),
@@ -321,6 +323,7 @@ func (p *opnsenseProvider) DataSources(ctx context.Context) []func() datasource.
 		bind.DataSources(ctx),
 		diagnostics.DataSources(ctx),
 		dnsmasq.DataSources(ctx),
+		dyndns.DataSources(ctx),
 		firewall.DataSources(ctx),
 		interfaces.DataSources(ctx),
 		ipsec.DataSources(ctx),

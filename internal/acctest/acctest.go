@@ -178,6 +178,15 @@ func BindPreCheck(t *testing.T) {
 	}
 }
 
+// DyndnsPreCheck skips the test when the os-ddclient plugin is not installed.
+func DyndnsPreCheck(t *testing.T) {
+	t.Helper()
+	AccPreCheck(t)
+	if !endpointAvailable(t, "/api/dyndns/settings/get") {
+		t.Skip("os-ddclient plugin not installed (GET /api/dyndns/settings/get did not return 200)")
+	}
+}
+
 // KeaDdnsPreCheck skips the test when the OPNsense version has no Kea DDNS
 // support (KeaDdns model, /api/kea/ddns/*).
 func KeaDdnsPreCheck(t *testing.T) {

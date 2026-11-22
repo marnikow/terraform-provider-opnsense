@@ -147,6 +147,7 @@ Secrets use a write-only attribute (`<name>_wo`, `WriteOnly: true`, `Sensitive: 
 - Read never copies the secret into state; it keeps `*_wo_version` from the prior state (it only exists in Terraform).
 - Update reads the value from `req.Config` (write-only values are not in the plan) and only sends it when `*_wo_version` changed. Otherwise it starts from a fresh GET so the secret on OPNsense is sent back unchanged.
 - `tofu plan -generate-config-out` writes `null # sensitive write-only`, so imports stay clean.
+- When the OPNsense field is an `UpdateOnlyTextField` (reads back empty, an empty write keeps the stored value), no GET is needed: send `""` unless the version changed. `opnsense_dyndns_account` (`password_wo`) is the example.
 
 ### `NotFoundError` Handling in Read
 
