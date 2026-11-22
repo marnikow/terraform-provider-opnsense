@@ -9,9 +9,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func ddnsTestSubnetModel() *dhcpv4SubnetResourceModel {
+func ddnsTestSubnetModel() *dhcpv4SubnetModel {
 	empty := tools.EmptySetValue(types.StringType)
-	return &dhcpv4SubnetResourceModel{
+	return &dhcpv4SubnetModel{
 		Subnet:            types.StringValue("192.0.2.0/24"),
 		Pools:             empty,
 		MatchClientId:     types.BoolValue(true),
@@ -28,18 +28,19 @@ func ddnsTestSubnetModel() *dhcpv4SubnetResourceModel {
 		TFTPBootfile:      types.StringValue(""),
 		Description:       types.StringValue(""),
 
-		DdnsForwardZone:            types.StringValue("lan.example.com"),
-		DdnsReverseZone:            types.StringValue("2.0.192.in-addr.arpa"),
-		DdnsQualifyingSuffix:       types.StringValue("lan.example.com"),
-		DdnsDnsServer:              types.StringValue("127.0.0.1"),
-		DdnsDnsPort:                types.Int64Value(53530),
-		DdnsDomainKeyName:          types.StringValue("rndc-key"),
-		DdnsDomainKeySecret:        types.StringValue("c2VjcmV0"),
-		DdnsDomainKeyAlgorithm:     types.StringValue("hmac-sha512"),
-		DdnsOverrideNoUpdate:       types.BoolValue(true),
-		DdnsOverrideClientUpdate:   types.BoolValue(true),
-		DdnsUpdateOnRenew:          types.BoolValue(false),
-		DdnsConflictResolutionMode: types.StringValue("no-check-with-dhcid"),
+		subnetDdnsModel: subnetDdnsModel{
+			DdnsForwardZone:            types.StringValue("lan.example.com"),
+			DdnsReverseZone:            types.StringValue("2.0.192.in-addr.arpa"),
+			DdnsQualifyingSuffix:       types.StringValue("lan.example.com"),
+			DdnsDnsServer:              types.StringValue("127.0.0.1"),
+			DdnsDnsPort:                types.Int64Value(53530),
+			DdnsDomainKeyName:          types.StringValue("rndc-key"),
+			DdnsDomainKeyAlgorithm:     types.StringValue("hmac-sha512"),
+			DdnsOverrideNoUpdate:       types.BoolValue(true),
+			DdnsOverrideClientUpdate:   types.BoolValue(true),
+			DdnsUpdateOnRenew:          types.BoolValue(false),
+			DdnsConflictResolutionMode: types.StringValue("no-check-with-dhcid"),
+		},
 	}
 }
 
@@ -55,7 +56,6 @@ func TestConvertDhcpv4SubnetSchemaToStructDdns(t *testing.T) {
 		"ddns_dns_server":               {got.DdnsDnsServer, "127.0.0.1"},
 		"ddns_dns_port":                 {got.DdnsDnsPort, "53530"},
 		"ddns_domain_key_name":          {got.DdnsDomainKeyName, "rndc-key"},
-		"ddns_domain_key_secret":        {got.DdnsDomainKeySecret, "c2VjcmV0"},
 		"ddns_domain_key_algorithm":     {string(got.DdnsDomainKeyAlgorithm), "hmac-sha512"},
 		"ddns_override_no_update":       {got.DdnsOverrideNoUpdate, "1"},
 		"ddns_override_client_update":   {got.DdnsOverrideClientUpdate, "1"},
@@ -109,7 +109,6 @@ func TestConvertDhcpv4SubnetStructToSchemaDdns(t *testing.T) {
 	if model.DdnsForwardZone.ValueString() != "lan.example.com" ||
 		model.DdnsDnsServer.ValueString() != "127.0.0.1" ||
 		model.DdnsDnsPort.ValueInt64() != 53530 ||
-		model.DdnsDomainKeySecret.ValueString() != "c2VjcmV0" ||
 		model.DdnsDomainKeyAlgorithm.ValueString() != "hmac-sha256" ||
 		!model.DdnsOverrideClientUpdate.ValueBool() ||
 		model.DdnsOverrideNoUpdate.ValueBool() ||

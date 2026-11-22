@@ -51,16 +51,35 @@ resource "opnsense_kea_dhcpv6_subnet" "example" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `allocator` (String) Address allocator to use. Defaults to `""`.
 - `auto_collect` (Boolean) When enabled, option data such as DNS servers is updated automatically from the interface settings; with a dynamic prefix this also sets the correct primary IP address. `dns_servers` and `domain_search` must be empty. Defaults to `false`.
+- `ddns_conflict_resolution_mode` (String) How Kea resolves conflicts with existing DNS entries. One of `"no-check-with-dhcid"`, `"check-exists-with-dhcid"`, `"no-check-without-dhcid"`, or `""` for the Kea default (`check-with-dhcid`). Defaults to `""`.
+- `ddns_dns_port` (Number) Port of the DNS server that receives the dynamic DNS updates. Set to `-1` to use the default port (53). Defaults to `-1`.
+- `ddns_dns_server` (String) IP address of the authoritative DNS server that receives the dynamic DNS updates. Must be set together with `ddns_forward_zone`. Defaults to `""`.
+- `ddns_domain_key_algorithm` (String) TSIG algorithm of the key, required when a TSIG secret is set. One of `"hmac-md5"`, `"hmac-sha1"`, `"hmac-sha224"`, `"hmac-sha256"`, `"hmac-sha384"`, `"hmac-sha512"`. Defaults to `""`.
+- `ddns_domain_key_name` (String) Name of the TSIG key used to sign the dynamic DNS updates. Must be set together with `ddns_domain_key_secret_wo`. Defaults to `""`.
+- `ddns_domain_key_secret_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Base64 encoded TSIG secret used to sign the dynamic DNS updates. Write-only: it is sent to OPNsense on create and when `ddns_domain_key_secret_wo_version` changes, and never stored in state. Otherwise the secret on OPNsense is kept.
+- `ddns_domain_key_secret_wo_version` (Number) Version of `ddns_domain_key_secret_wo`. Change it to send the secret to OPNsense again.
+- `ddns_forward_zone` (String) Forward DNS zone that Kea sends dynamic DNS updates to for this subnet (e.g. `"lan.example.com"`). Must be set together with `ddns_dns_server`. Defaults to `""`.
+- `ddns_override_client_update` (Boolean) When enabled, Kea performs the forward DNS update itself even if the client asked to do it (FQDN option S flag). Defaults to `false`.
+- `ddns_override_no_update` (Boolean) When enabled, Kea updates DNS even if the client asked the server not to (FQDN option N flag). Defaults to `false`.
+- `ddns_qualifying_suffix` (String) Suffix appended to partial client hostnames to build the fully qualified name used in DNS updates. Defaults to `""`.
+- `ddns_reverse_zone` (String) Reverse DNS zone that Kea sends PTR updates to for this subnet (e.g. `"1.168.192.in-addr.arpa"`). Leave empty to skip reverse updates. Defaults to `""`.
+- `ddns_update_on_renew` (Boolean) When enabled, Kea sends DNS updates on every lease renewal instead of only when the lease is new or its name changed. Defaults to `false`.
 - `description` (String) Optional description.
 - `dns_servers` (Set of String) DNS servers to offer. Defaults to `[]`.
 - `domain_search` (Set of String) Domain search list. Defaults to `[]`.
 - `dynamic_prefix` (Boolean) When enabled, the identity association prefix allocated to `interface` is used and the subnet and pools are generated automatically. DHCP options that are not auto collected are unaffected by prefix changes. Requires an interface with `ipv6_type = "idassoc6"`; `subnet` and `pools` must be empty. Defaults to `false`.
 - `interface` (String) Interface to listen on. Defaults to `""`.
+- `options` (Set of String) Set of custom DHCPv6 option IDs (Services > Kea DHCP > Kea DHCPv6 > Options) to offer to the clients of this subnet. Defaults to `[]`.
 - `pd_allocator` (String) Prefix delegation allocator. Defaults to `""`.
 - `pools` (Set of String) Set of address pools (e.g. `"2001:db8::100 - 2001:db8::200"`). Defaults to `[]`.
 - `subnet` (String) IPv6 Subnet (e.g. `"2001:db8::/64"`). Required unless `dynamic_prefix` is enabled, and must be empty when it is (the subnet then comes from the tracked prefix). Defaults to `""`.
+- `subnet_id` (Number) ID used to identify this subnet and its leases in the running configuration. Assigned by OPNsense when not set.
+- `v6_dnr` (String) DNR (Discovery of Network-designated Resolvers) option, see the Kea documentation for option `v6-dnr`. Defaults to `""`.
+- `valid_lifetime` (Number) Valid lifetime of the leases in this subnet, in seconds. Set to `-1` to use the server-wide `valid_lifetime`. Defaults to `-1`.
 
 ### Read-Only
 

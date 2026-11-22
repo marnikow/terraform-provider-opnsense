@@ -7,12 +7,14 @@ import (
 	"github.com/browningluke/opnsense-go/pkg/api"
 	"github.com/browningluke/opnsense-go/pkg/kea"
 	"github.com/browningluke/terraform-provider-opnsense/internal/tools"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -28,8 +30,9 @@ var ddnsKeyAlgorithms = []string{"hmac-md5", "hmac-sha1", "hmac-sha224", "hmac-s
 // "" selects the Kea default (check-with-dhcid).
 var ddnsConflictResolutionModes = []string{"no-check-with-dhcid", "check-exists-with-dhcid", "no-check-without-dhcid"}
 
-// dhcpv4SubnetResourceModel describes the resource data model.
-type dhcpv4SubnetResourceModel struct {
+// dhcpv4SubnetModel holds the attributes shared by the resource and the data
+// source.
+type dhcpv4SubnetModel struct {
 	Subnet types.String `tfsdk:"subnet"`
 	Pools  types.Set    `tfsdk:"pools"`
 
@@ -53,29 +56,46 @@ type dhcpv4SubnetResourceModel struct {
 
 	Options types.Set `tfsdk:"options"`
 
+	Interface     types.String `tfsdk:"interface"`
+	MatchCode     types.Int64  `tfsdk:"match_code"`
+	MatchEncoding types.String `tfsdk:"match_encoding"`
+	MatchData     types.String `tfsdk:"match_data"`
+	SubnetId      types.Int64  `tfsdk:"subnet_id"`
+	ValidLifetime types.Int64  `tfsdk:"valid_lifetime"`
+
+	ClasslessStaticRoutes types.Set    `tfsdk:"classless_static_routes"`
+	V6OnlyPreferred       types.Int64  `tfsdk:"v6_only_preferred"`
+	V4Dnr                 types.String `tfsdk:"v4_dnr"`
+
 	Allocator types.String `tfsdk:"allocator"`
 	PingCheck types.Bool   `tfsdk:"ping_check"`
 
-	DdnsForwardZone            types.String `tfsdk:"ddns_forward_zone"`
-	DdnsReverseZone            types.String `tfsdk:"ddns_reverse_zone"`
-	DdnsQualifyingSuffix       types.String `tfsdk:"ddns_qualifying_suffix"`
-	DdnsDnsServer              types.String `tfsdk:"ddns_dns_server"`
-	DdnsDnsPort                types.Int64  `tfsdk:"ddns_dns_port"`
-	DdnsDomainKeyName          types.String `tfsdk:"ddns_domain_key_name"`
-	DdnsDomainKeySecret        types.String `tfsdk:"ddns_domain_key_secret"`
-	DdnsDomainKeyAlgorithm     types.String `tfsdk:"ddns_domain_key_algorithm"`
-	DdnsOverrideNoUpdate       types.Bool   `tfsdk:"ddns_override_no_update"`
-	DdnsOverrideClientUpdate   types.Bool   `tfsdk:"ddns_override_client_update"`
-	DdnsUpdateOnRenew          types.Bool   `tfsdk:"ddns_update_on_renew"`
-	DdnsConflictResolutionMode types.String `tfsdk:"ddns_conflict_resolution_mode"`
+	subnetDdnsModel
 
 	Description types.String `tfsdk:"description"`
 
 	Id types.String `tfsdk:"id"`
 }
 
+// dhcpv4SubnetResourceModel describes the resource data model.
+type dhcpv4SubnetResourceModel struct {
+	dhcpv4SubnetModel
+	subnetDdnsSecretModel
+}
+
+// classlessStaticRouteModel is one option 121 route.
+type classlessStaticRouteModel struct {
+	DestinationNetwork types.String `tfsdk:"destination_network"`
+	RouterIp           types.String `tfsdk:"router_ip"`
+}
+
+var keaClasslessStaticRouteTypes = map[string]attr.Type{
+	"destination_network": types.StringType,
+	"router_ip":           types.StringType,
+}
+
 func dhcpv4SubnetResourceSchema() schema.Schema {
-	return schema.Schema{
+	s := schema.Schema{
 		MarkdownDescription: "Configure DHCPv4 subnets for Kea.",
 
 		Attributes: map[string]schema.Attribute{
@@ -205,84 +225,76 @@ func dhcpv4SubnetResourceSchema() schema.Schema {
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
 			},
-			"ddns_forward_zone": schema.StringAttribute{
-				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet (e.g. `\"lan.example.com\"`). Must be set together with `ddns_dns_server`. Defaults to `\"\"`.",
+			"interface": schema.StringAttribute{
+				MarkdownDescription: "Interface identifier to bind this subnet to. Subnets on the same interface are grouped into a shared network. Defaults to `\"\"`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
 			},
-			"ddns_reverse_zone": schema.StringAttribute{
-				MarkdownDescription: "Reverse DNS zone that Kea sends PTR updates to for this subnet (e.g. `\"1.168.192.in-addr.arpa\"`). Leave empty to skip reverse updates. Defaults to `\"\"`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             stringdefault.StaticString(""),
-			},
-			"ddns_qualifying_suffix": schema.StringAttribute{
-				MarkdownDescription: "Suffix appended to partial client hostnames to build the fully qualified name used in DNS updates. Defaults to `\"\"`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             stringdefault.StaticString(""),
-			},
-			"ddns_dns_server": schema.StringAttribute{
-				MarkdownDescription: "IP address of the authoritative DNS server that receives the dynamic DNS updates. Must be set together with `ddns_forward_zone`. Defaults to `\"\"`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             stringdefault.StaticString(""),
-			},
-			"ddns_dns_port": schema.Int64Attribute{
-				MarkdownDescription: "Port of the DNS server that receives the dynamic DNS updates. Set to `-1` to use the default port (53). Defaults to `-1`.",
+			"match_code": schema.Int64Attribute{
+				MarkdownDescription: "Only clients sending this DHCP option code with matching `match_data` may use this subnet. Set to `-1` to allow clients regardless of their options. Defaults to `-1`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             int64default.StaticInt64(-1),
+				Validators:          []validator.Int64{int64validator.Any(int64validator.OneOf(-1), int64validator.Between(1, 254))},
 			},
-			"ddns_domain_key_name": schema.StringAttribute{
-				MarkdownDescription: "Name of the TSIG key used to sign the dynamic DNS updates. Must be set together with `ddns_domain_key_secret`. Defaults to `\"\"`.",
+			"match_encoding": schema.StringAttribute{
+				MarkdownDescription: "Encoding used to evaluate the match condition (same values as `opnsense_kea_dhcpv4_option.encoding`). Defaults to `\"\"`.",
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.String{stringvalidator.OneOf(append([]string{""}, keaOptionEncodings...)...)},
+			},
+			"match_data": schema.StringAttribute{
+				MarkdownDescription: "Data to match against the option given by `match_code`. Defaults to `\"\"`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
 			},
-			"ddns_domain_key_secret": schema.StringAttribute{
-				MarkdownDescription: "Base64 encoded TSIG secret used to sign the dynamic DNS updates. Must be set together with `ddns_domain_key_name`. Defaults to `\"\"`.",
+			"subnet_id": schema.Int64Attribute{
+				MarkdownDescription: "ID used to identify this subnet and its leases in the running configuration. Assigned by OPNsense when not set.",
 				Optional:            true,
 				Computed:            true,
-				Sensitive:           true,
-				Default:             stringdefault.StaticString(""),
+				Validators:          []validator.Int64{int64validator.Between(1, 4294967294)},
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
-			"ddns_domain_key_algorithm": schema.StringAttribute{
-				MarkdownDescription: "TSIG algorithm of the key, required when a TSIG secret is set. One of `\"hmac-md5\"`, `\"hmac-sha1\"`, `\"hmac-sha224\"`, `\"hmac-sha256\"`, `\"hmac-sha384\"`, `\"hmac-sha512\"`. Defaults to `\"\"`.",
+			"valid_lifetime": schema.Int64Attribute{
+				MarkdownDescription: "Valid lifetime of the leases in this subnet, in seconds. Set to `-1` to use the server-wide `valid_lifetime`. Defaults to `-1`.",
 				Optional:            true,
 				Computed:            true,
-				Default:             stringdefault.StaticString(""),
-				Validators: []validator.String{
-					stringvalidator.OneOf(append([]string{""}, ddnsKeyAlgorithms...)...),
+				Default:             int64default.StaticInt64(-1),
+				Validators:          []validator.Int64{int64validator.AtLeast(-1)},
+			},
+			"classless_static_routes": schema.SetNestedAttribute{
+				MarkdownDescription: "Classless static routes (option 121) that the client should install in its routing cache. Defaults to `[]`.",
+				Optional:            true,
+				Computed:            true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"destination_network": schema.StringAttribute{
+							MarkdownDescription: "Destination network in CIDR notation, e.g. `10.10.0.0/16`.",
+							Required:            true,
+						},
+						"router_ip": schema.StringAttribute{
+							MarkdownDescription: "Gateway IP for the route.",
+							Required:            true,
+						},
+					},
 				},
+				Default: setdefault.StaticValue(tools.EmptySetValue(types.ObjectType{AttrTypes: keaClasslessStaticRouteTypes})),
 			},
-			"ddns_override_no_update": schema.BoolAttribute{
-				MarkdownDescription: "When enabled, Kea updates DNS even if the client asked the server not to (FQDN option N flag). Defaults to `false`.",
+			"v6_only_preferred": schema.Int64Attribute{
+				MarkdownDescription: "Number of seconds for which IPv6-only capable clients should disable DHCPv4 (option 108), at least 300. Set to `-1` to not send the option. Defaults to `-1`.",
 				Optional:            true,
 				Computed:            true,
-				Default:             booldefault.StaticBool(false),
+				Default:             int64default.StaticInt64(-1),
+				Validators:          []validator.Int64{int64validator.Any(int64validator.OneOf(-1), int64validator.AtLeast(300))},
 			},
-			"ddns_override_client_update": schema.BoolAttribute{
-				MarkdownDescription: "When enabled, Kea performs the forward DNS update itself even if the client asked to do it (FQDN option S flag). Defaults to `false`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             booldefault.StaticBool(false),
-			},
-			"ddns_update_on_renew": schema.BoolAttribute{
-				MarkdownDescription: "When enabled, Kea sends DNS updates on every lease renewal instead of only when the lease is new or its name changed. Defaults to `false`.",
-				Optional:            true,
-				Computed:            true,
-				Default:             booldefault.StaticBool(false),
-			},
-			"ddns_conflict_resolution_mode": schema.StringAttribute{
-				MarkdownDescription: "How Kea resolves conflicts with existing DNS entries. One of `\"no-check-with-dhcid\"`, `\"check-exists-with-dhcid\"`, `\"no-check-without-dhcid\"`, or `\"\"` for the Kea default (`check-with-dhcid`). Defaults to `\"\"`.",
+			"v4_dnr": schema.StringAttribute{
+				MarkdownDescription: "DNR (Discovery of Network-designated Resolvers) option, see the Kea documentation for option `v4-dnr`. Defaults to `\"\"`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
-				Validators: []validator.String{
-					stringvalidator.OneOf(append([]string{""}, ddnsConflictResolutionModes...)...),
-				},
 			},
 			"description": schema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
@@ -299,10 +311,14 @@ func dhcpv4SubnetResourceSchema() schema.Schema {
 			},
 		},
 	}
+	for k, v := range subnetDdnsResourceAttributes() {
+		s.Attributes[k] = v
+	}
+	return s
 }
 
 func dhcpv4SubnetDataSourceSchema() dschema.Schema {
-	return dschema.Schema{
+	s := dschema.Schema{
 		MarkdownDescription: "Configure DHCPv4 subnets for Kea.",
 
 		Attributes: map[string]dschema.Attribute{
@@ -397,54 +413,23 @@ func dhcpv4SubnetDataSourceSchema() dschema.Schema {
 				MarkdownDescription: "Whether the DHCP server pings an address before allocating it.",
 				Computed:            true,
 			},
-			"ddns_forward_zone": dschema.StringAttribute{
-				MarkdownDescription: "Forward DNS zone that Kea sends dynamic DNS updates to for this subnet.",
+			"interface":         dschema.StringAttribute{MarkdownDescription: "Interface identifier the subnet is bound to.", Computed: true},
+			"match_code":        dschema.Int64Attribute{MarkdownDescription: "DHCP option code clients must send to use this subnet (`-1` when unset).", Computed: true},
+			"match_encoding":    dschema.StringAttribute{MarkdownDescription: "Encoding used to evaluate the match condition.", Computed: true},
+			"match_data":        dschema.StringAttribute{MarkdownDescription: "Data matched against the option given by `match_code`.", Computed: true},
+			"subnet_id":         dschema.Int64Attribute{MarkdownDescription: "ID used to identify this subnet and its leases.", Computed: true},
+			"valid_lifetime":    dschema.Int64Attribute{MarkdownDescription: "Valid lifetime of the leases in seconds (`-1` uses the server-wide value).", Computed: true},
+			"v6_only_preferred": dschema.Int64Attribute{MarkdownDescription: "Seconds for which IPv6-only capable clients disable DHCPv4 (`-1` when unset).", Computed: true},
+			"v4_dnr":            dschema.StringAttribute{MarkdownDescription: "DNR (Discovery of Network-designated Resolvers) option.", Computed: true},
+			"classless_static_routes": dschema.SetNestedAttribute{
+				MarkdownDescription: "Classless static routes (option 121) offered to the clients.",
 				Computed:            true,
-			},
-			"ddns_reverse_zone": dschema.StringAttribute{
-				MarkdownDescription: "Reverse DNS zone that Kea sends PTR updates to for this subnet.",
-				Computed:            true,
-			},
-			"ddns_qualifying_suffix": dschema.StringAttribute{
-				MarkdownDescription: "Suffix appended to partial client hostnames in DNS updates.",
-				Computed:            true,
-			},
-			"ddns_dns_server": dschema.StringAttribute{
-				MarkdownDescription: "IP address of the DNS server that receives the dynamic DNS updates.",
-				Computed:            true,
-			},
-			"ddns_dns_port": dschema.Int64Attribute{
-				MarkdownDescription: "Port of the DNS server that receives the dynamic DNS updates (`-1` means the default port).",
-				Computed:            true,
-			},
-			"ddns_domain_key_name": dschema.StringAttribute{
-				MarkdownDescription: "Name of the TSIG key used to sign the dynamic DNS updates.",
-				Computed:            true,
-			},
-			"ddns_domain_key_secret": dschema.StringAttribute{
-				MarkdownDescription: "Base64 encoded TSIG secret used to sign the dynamic DNS updates.",
-				Computed:            true,
-				Sensitive:           true,
-			},
-			"ddns_domain_key_algorithm": dschema.StringAttribute{
-				MarkdownDescription: "TSIG algorithm of the key.",
-				Computed:            true,
-			},
-			"ddns_override_no_update": dschema.BoolAttribute{
-				MarkdownDescription: "Whether Kea updates DNS even if the client asked it not to.",
-				Computed:            true,
-			},
-			"ddns_override_client_update": dschema.BoolAttribute{
-				MarkdownDescription: "Whether Kea performs the forward DNS update even if the client asked to do it.",
-				Computed:            true,
-			},
-			"ddns_update_on_renew": dschema.BoolAttribute{
-				MarkdownDescription: "Whether Kea sends DNS updates on every lease renewal.",
-				Computed:            true,
-			},
-			"ddns_conflict_resolution_mode": dschema.StringAttribute{
-				MarkdownDescription: "How Kea resolves conflicts with existing DNS entries (`\"\"` is the Kea default).",
-				Computed:            true,
+				NestedObject: dschema.NestedAttributeObject{
+					Attributes: map[string]dschema.Attribute{
+						"destination_network": dschema.StringAttribute{MarkdownDescription: "Destination network.", Computed: true},
+						"router_ip":           dschema.StringAttribute{MarkdownDescription: "Gateway IP for the route.", Computed: true},
+					},
+				},
 			},
 			"description": dschema.StringAttribute{
 				MarkdownDescription: "Optional description here for your reference (not parsed).",
@@ -452,9 +437,13 @@ func dhcpv4SubnetDataSourceSchema() dschema.Schema {
 			},
 		},
 	}
+	for k, v := range subnetDdnsDataSourceAttributes() {
+		s.Attributes[k] = v
+	}
+	return s
 }
 
-func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.SubnetV4, error) {
+func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetModel) (*kea.SubnetV4, error) {
 	var routesList []staticRouteModel
 	d.StaticRoutes.ElementsAs(context.Background(), &routesList, false)
 
@@ -469,6 +458,23 @@ func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.Subne
 		options = tools.SetToStringSlice(d.Options)
 	}
 
+	// Unset subnet_id lets OPNsense assign the next free ID.
+	subnetId := ""
+	if !d.SubnetId.IsNull() && !d.SubnetId.IsUnknown() {
+		subnetId = tools.Int64ToString(d.SubnetId.ValueInt64())
+	}
+
+	var classlessList []classlessStaticRouteModel
+	if !d.ClasslessStaticRoutes.IsNull() && !d.ClasslessStaticRoutes.IsUnknown() {
+		d.ClasslessStaticRoutes.ElementsAs(context.Background(), &classlessList, false)
+	}
+	var classlessPieces []string
+	for _, route := range classlessList {
+		classlessPieces = append(classlessPieces, route.DestinationNetwork.ValueString()+" - "+route.RouterIp.ValueString())
+	}
+
+	ddns := d.subnetDdnsModel.toFields()
+
 	return &kea.SubnetV4{
 		Subnet:                d.Subnet.ValueString(),
 		NextServer:            d.NextServer.ValueString(),
@@ -476,37 +482,45 @@ func convertDhcpv4SubnetSchemaToStruct(d *dhcpv4SubnetResourceModel) (*kea.Subne
 		MatchClientId:         tools.BoolToString(d.MatchClientId.ValueBool()),
 		OptionDataAutoCollect: tools.BoolToString(d.AutoCollect.ValueBool()),
 		OptionData: kea.OptionDataV4{
-			DomainNameServers: tools.SetToStringSlice(d.DomainNameServers),
-			DomainSearch:      tools.SetToStringSlice(d.DomainSearch),
-			Routers:           tools.SetToStringSlice(d.Routers),
-			StaticRoutes:      strings.Join(routePieceList, ";"),
-			DomainName:        d.DomainName.ValueString(),
-			NtpServers:        tools.SetToStringSlice(d.NTPServers),
-			TimeServers:       tools.SetToStringSlice(d.TimeServers),
-			TftpServerName:    d.TFTPServer.ValueString(),
-			BootFileName:      d.TFTPBootfile.ValueString(),
+			DomainNameServers:    tools.SetToStringSlice(d.DomainNameServers),
+			DomainSearch:         tools.SetToStringSlice(d.DomainSearch),
+			Routers:              tools.SetToStringSlice(d.Routers),
+			StaticRoutes:         strings.Join(routePieceList, ";"),
+			DomainName:           d.DomainName.ValueString(),
+			NtpServers:           tools.SetToStringSlice(d.NTPServers),
+			TimeServers:          tools.SetToStringSlice(d.TimeServers),
+			TftpServerName:       d.TFTPServer.ValueString(),
+			BootFileName:         d.TFTPBootfile.ValueString(),
+			ClasslessStaticRoute: strings.Join(classlessPieces, ","),
+			V6OnlyPreferred:      tools.Int64ToStringNegative(d.V6OnlyPreferred.ValueInt64()),
+			V4Dnr:                d.V4Dnr.ValueString(),
 		},
 		Option:                     api.SelectedMapList(options),
 		Allocator:                  api.SelectedMap(d.Allocator.ValueString()),
 		PingCheck:                  tools.BoolToString(d.PingCheck.ValueBool()),
-		DdnsForwardZone:            d.DdnsForwardZone.ValueString(),
-		DdnsReverseZone:            d.DdnsReverseZone.ValueString(),
-		DdnsQualifyingSuffix:       d.DdnsQualifyingSuffix.ValueString(),
-		DdnsDnsServer:              d.DdnsDnsServer.ValueString(),
-		DdnsDnsPort:                tools.Int64ToStringNegative(d.DdnsDnsPort.ValueInt64()),
-		DdnsDomainKeyName:          d.DdnsDomainKeyName.ValueString(),
-		DdnsDomainKeySecret:        d.DdnsDomainKeySecret.ValueString(),
-		DdnsDomainKeyAlgorithm:     api.SelectedMap(d.DdnsDomainKeyAlgorithm.ValueString()),
-		DdnsOverrideNoUpdate:       tools.BoolToString(d.DdnsOverrideNoUpdate.ValueBool()),
-		DdnsOverrideClientUpdate:   tools.BoolToString(d.DdnsOverrideClientUpdate.ValueBool()),
-		DdnsUpdateOnRenew:          tools.BoolToString(d.DdnsUpdateOnRenew.ValueBool()),
-		DdnsConflictResolutionMode: api.SelectedMap(d.DdnsConflictResolutionMode.ValueString()),
+		DdnsForwardZone:            ddns.ForwardZone,
+		DdnsReverseZone:            ddns.ReverseZone,
+		DdnsQualifyingSuffix:       ddns.QualifyingSuffix,
+		DdnsDnsServer:              ddns.DnsServer,
+		DdnsDnsPort:                ddns.DnsPort,
+		DdnsDomainKeyName:          ddns.KeyName,
+		DdnsDomainKeyAlgorithm:     api.SelectedMap(ddns.KeyAlgorithm),
+		DdnsOverrideNoUpdate:       ddns.OverrideNoUpdate,
+		DdnsOverrideClientUpdate:   ddns.OverrideClientUpdate,
+		DdnsUpdateOnRenew:          ddns.UpdateOnRenew,
+		DdnsConflictResolutionMode: api.SelectedMap(ddns.ConflictResolutionMode),
+		Interface:                  api.SelectedMap(d.Interface.ValueString()),
+		MatchCode:                  api.SelectedMap(tools.Int64ToStringNegative(d.MatchCode.ValueInt64())),
+		MatchEncoding:              api.SelectedMap(d.MatchEncoding.ValueString()),
+		MatchData:                  d.MatchData.ValueString(),
+		SubnetId:                   subnetId,
+		ValidLifetime:              tools.Int64ToStringNegative(d.ValidLifetime.ValueInt64()),
 		Description:                d.Description.ValueString(),
 	}, nil
 }
 
-func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceModel, error) {
-	model := &dhcpv4SubnetResourceModel{
+func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetModel, error) {
+	model := &dhcpv4SubnetModel{
 		Subnet:            types.StringValue(d.Subnet),
 		Pools:             tools.StringSliceToSet(strings.Split(d.Pools, "\n")),
 		MatchClientId:     types.BoolValue(tools.StringToBool(d.MatchClientId)),
@@ -525,18 +539,28 @@ func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceMo
 		Allocator:         types.StringValue(d.Allocator.String()),
 		PingCheck:         types.BoolValue(tools.StringToBool(d.PingCheck)),
 
-		DdnsForwardZone:            types.StringValue(d.DdnsForwardZone),
-		DdnsReverseZone:            types.StringValue(d.DdnsReverseZone),
-		DdnsQualifyingSuffix:       types.StringValue(d.DdnsQualifyingSuffix),
-		DdnsDnsServer:              types.StringValue(d.DdnsDnsServer),
-		DdnsDnsPort:                types.Int64Value(tools.StringToInt64(d.DdnsDnsPort)),
-		DdnsDomainKeyName:          types.StringValue(d.DdnsDomainKeyName),
-		DdnsDomainKeySecret:        types.StringValue(d.DdnsDomainKeySecret),
-		DdnsDomainKeyAlgorithm:     types.StringValue(string(d.DdnsDomainKeyAlgorithm)),
-		DdnsOverrideNoUpdate:       types.BoolValue(tools.StringToBool(d.DdnsOverrideNoUpdate)),
-		DdnsOverrideClientUpdate:   types.BoolValue(tools.StringToBool(d.DdnsOverrideClientUpdate)),
-		DdnsUpdateOnRenew:          types.BoolValue(tools.StringToBool(d.DdnsUpdateOnRenew)),
-		DdnsConflictResolutionMode: types.StringValue(string(d.DdnsConflictResolutionMode)),
+		subnetDdnsModel: subnetDdnsFields{
+			ForwardZone:            d.DdnsForwardZone,
+			ReverseZone:            d.DdnsReverseZone,
+			QualifyingSuffix:       d.DdnsQualifyingSuffix,
+			DnsServer:              d.DdnsDnsServer,
+			DnsPort:                d.DdnsDnsPort,
+			KeyName:                d.DdnsDomainKeyName,
+			KeyAlgorithm:           string(d.DdnsDomainKeyAlgorithm),
+			OverrideNoUpdate:       d.DdnsOverrideNoUpdate,
+			OverrideClientUpdate:   d.DdnsOverrideClientUpdate,
+			UpdateOnRenew:          d.DdnsUpdateOnRenew,
+			ConflictResolutionMode: string(d.DdnsConflictResolutionMode),
+		}.toModel(),
+
+		Interface:       types.StringValue(d.Interface.String()),
+		MatchCode:       types.Int64Value(tools.StringToInt64(d.MatchCode.String())),
+		MatchEncoding:   types.StringValue(d.MatchEncoding.String()),
+		MatchData:       types.StringValue(d.MatchData),
+		SubnetId:        tools.StringToInt64Null(d.SubnetId),
+		ValidLifetime:   types.Int64Value(tools.StringToInt64(d.ValidLifetime)),
+		V6OnlyPreferred: types.Int64Value(tools.StringToInt64(d.OptionData.V6OnlyPreferred)),
+		V4Dnr:           types.StringValue(d.OptionData.V4Dnr),
 	}
 
 	v, _ := types.SetValue(
@@ -570,6 +594,20 @@ func convertDhcpv4SubnetStructToSchema(d *kea.SubnetV4) (*dhcpv4SubnetResourceMo
 		)
 	}
 	model.StaticRoutes = v
+
+	classless := []classlessStaticRouteModel{}
+	for _, item := range strings.Split(d.OptionData.ClasslessStaticRoute, ",") {
+		parts := strings.SplitN(item, "-", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		classless = append(classless, classlessStaticRouteModel{
+			DestinationNetwork: types.StringValue(strings.TrimSpace(parts[0])),
+			RouterIp:           types.StringValue(strings.TrimSpace(parts[1])),
+		})
+	}
+	model.ClasslessStaticRoutes, _ = types.SetValueFrom(context.Background(),
+		types.ObjectType{AttrTypes: keaClasslessStaticRouteTypes}, classless)
 
 	return model, nil
 }

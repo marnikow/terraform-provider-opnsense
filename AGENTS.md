@@ -98,6 +98,8 @@ Resources are named `opnsense_<service>_<resource>` (e.g., `opnsense_firewall_al
 2. Implement `resource.ResourceWithUpgradeState`
 3. Write an `UpgradeState()` map with a migration function per version transition
 
+Adding optional attributes with defaults to a released schema needs no version bump or upgrader: attributes missing from the prior state decode as null and the next Read fills them in. Bump the version when a released attribute is removed, renamed or changes type. Attributes that never left an unpushed branch are not released.
+
 The `id` attribute is always `Computed` with `stringplanmodifier.UseStateForUnknown()`.
 
 ### Type Conversion Helpers (`internal/tools/type_utils.go`)

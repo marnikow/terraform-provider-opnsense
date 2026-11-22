@@ -93,12 +93,17 @@ func TestAccKeaDhcpv4SubnetResourceDdns(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ddns_domain_key_algorithm", "hmac-sha512"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ddns_override_client_update", "true"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ddns_conflict_resolution_mode", "no-check-with-dhcid"),
+					resource.TestCheckNoResourceAttr("opnsense_kea_dhcpv4_subnet.test", "ddns_domain_key_secret_wo"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "valid_lifetime", "7200"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "classless_static_routes.#", "1"),
+					resource.TestCheckResourceAttrSet("opnsense_kea_dhcpv4_subnet.test", "subnet_id"),
 				),
 			},
 			{
-				ResourceName:      "opnsense_kea_dhcpv4_subnet.test",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "opnsense_kea_dhcpv4_subnet.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"ddns_domain_key_secret_wo_version"},
 			},
 			{
 				Config: testAccDhcpv4SubnetResourceDdnsConfig("ddns2.example.com", -1, "hmac-sha256", ""),
@@ -127,7 +132,12 @@ resource "opnsense_kea_dhcpv4_subnet" "test" {
   ddns_dns_server               = "127.0.0.1"
   ddns_dns_port                 = %[2]d
   ddns_domain_key_name          = "test-key"
-  ddns_domain_key_secret        = "c2VjcmV0LXNlY3JldC1zZWNyZXQ="
+  ddns_domain_key_secret_wo         = "c2VjcmV0LXNlY3JldC1zZWNyZXQ="
+  ddns_domain_key_secret_wo_version = 1
+  valid_lifetime                    = 7200
+  classless_static_routes = [
+    { destination_network = "10.10.0.0/16", router_ip = "192.168.201.1" },
+  ]
   ddns_domain_key_algorithm     = %[3]q
   ddns_override_client_update   = true
   ddns_conflict_resolution_mode = %[4]q
