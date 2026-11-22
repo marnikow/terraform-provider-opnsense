@@ -73,7 +73,7 @@ resource "opnsense_kea_dhcpv6_subnet" "example" {
 - `domain_search` (Set of String) Domain search list. Defaults to `[]`.
 - `dynamic_prefix` (Boolean) When enabled, the identity association prefix allocated to `interface` is used and the subnet and pools are generated automatically. DHCP options that are not auto collected are unaffected by prefix changes. Requires an interface with `ipv6_type = "idassoc6"`; `subnet` and `pools` must be empty. Defaults to `false`.
 - `interface` (String) Interface to listen on. Defaults to `""`.
-- `options` (Set of String) Set of custom DHCPv6 option IDs (Services > Kea DHCP > Kea DHCPv6 > Options) to offer to the clients of this subnet. Defaults to `[]`.
+- `options` (Set of String) Set of custom option IDs (`opnsense_kea_dhcpv6_option`) to offer to the clients of this subnet. Defaults to `[]`.
 - `pd_allocator` (String) Prefix delegation allocator. Defaults to `""`.
 - `pools` (Set of String) Set of address pools (e.g. `"2001:db8::100 - 2001:db8::200"`). Defaults to `[]`.
 - `subnet` (String) IPv6 Subnet (e.g. `"2001:db8::/64"`). Required unless `dynamic_prefix` is enabled, and must be empty when it is (the subnet then comes from the tracked prefix). Defaults to `""`.

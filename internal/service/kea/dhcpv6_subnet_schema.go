@@ -142,7 +142,7 @@ func dhcpv6SubnetResourceSchema() schema.Schema {
 				Validators:          []validator.Int64{int64validator.AtLeast(-1)},
 			},
 			"options": schema.SetAttribute{
-				MarkdownDescription: "Set of custom DHCPv6 option IDs (Services > Kea DHCP > Kea DHCPv6 > Options) to offer to the clients of this subnet. Defaults to `[]`.",
+				MarkdownDescription: "Set of custom option IDs (`opnsense_kea_dhcpv6_option`) to offer to the clients of this subnet. Defaults to `[]`.",
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,

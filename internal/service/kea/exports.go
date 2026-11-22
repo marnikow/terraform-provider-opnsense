@@ -26,6 +26,7 @@ func Resources(ctx context.Context) []func() resource.Resource {
 		newDdnsSettingsResource,
 		newDhcpv4SettingsResource,
 		newDhcpv4OptionResource,
+		newDhcpv6OptionResource,
 		newDhcpv6SettingsResource,
 	}
 }
@@ -49,6 +50,7 @@ func DataSources(ctx context.Context) []func() datasource.DataSource {
 		newDdnsSettingsDataSource,
 		newDhcpv4SettingsDataSource,
 		newDhcpv4OptionDataSource,
+		newDhcpv6OptionDataSource,
 		newDhcpv6SettingsDataSource,
 	}
 }
