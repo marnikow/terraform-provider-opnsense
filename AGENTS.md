@@ -72,6 +72,8 @@ internal/service/<service>/
 
 A provider service does not have to match the opnsense-go package one-to-one: `opnsense_interfaces_group` lives in `internal/service/interfaces` (it is an interface concept in the UI) but uses `firewall.Group` from opnsense-go, because the OPNsense API is `/api/firewall/group/*` (model `OPNsense/Firewall/Group`).
 
+Not every resource is keyed by a UUID: `opnsense_interfaces_assignment` uses the interface identifier (`wan`, `lan`, `optN`) as `id` and import ID, because `/api/interfaces/assignment/*` addresses items by identifier and `add_item` returns the new `optN`.
+
 ### Adding a New Service
 
 1. Create `internal/service/<newservice>/` with all resource files plus `exports.go`
