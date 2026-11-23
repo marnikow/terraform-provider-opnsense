@@ -28,7 +28,7 @@ func TestAccKeaDhcpv4OptionResource(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_subnet.test", "allocator", ""),
 					resource.TestCheckTypeSetElemAttrPair("opnsense_kea_dhcpv4_subnet.test", "options.*", "opnsense_kea_dhcpv4_option.test", "id"),
 					resource.TestCheckTypeSetElemAttrPair("opnsense_kea_dhcpv4_reservation.test", "options.*", "opnsense_kea_dhcpv4_option.test", "id"),
-					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "client_id", "01:aa:bb:cc:dd:ee:10"),
+					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "mac_address", "aa:bb:cc:dd:ee:10"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "ntp_servers.#", "1"),
 					resource.TestCheckResourceAttr("opnsense_kea_dhcpv4_reservation.test", "classless_static_routes.#", "1"),
 					resource.TestCheckResourceAttr("data.opnsense_kea_dhcpv4_option.test", "description", "tf test option 43"),
@@ -90,7 +90,6 @@ resource "opnsense_kea_dhcpv4_reservation" "test" {
   subnet_id   = opnsense_kea_dhcpv4_subnet.test.id
   ip_address  = "192.168.203.10"
   mac_address = "aa:bb:cc:dd:ee:10"
-  client_id   = "01:aa:bb:cc:dd:ee:10"
   ntp_servers = ["192.168.203.1"]
   classless_static_routes = [
     { destination_network = "10.10.0.0/16", router_ip = "192.168.203.1" },

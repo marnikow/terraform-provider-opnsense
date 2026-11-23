@@ -46,7 +46,7 @@ func testAccFirewallNATConfig(flags bool, tag string) string {
 	return fmt.Sprintf(`
 resource "opnsense_firewall_nat" "test" {
   interface = "wan"
-  protocol  = "any"
+  protocol  = "UDP"
 
   source = {
     net = "10.99.0.0/24"

@@ -67,6 +67,7 @@ func testAccKeaDhcpv6SettingsConfig(validLifetime int) string {
 	return fmt.Sprintf(`
 resource "opnsense_kea_dhcpv6_settings" "test" {
   enabled        = false
+  interfaces     = ["wan"]
   valid_lifetime = %d
 }
 `, validLifetime)

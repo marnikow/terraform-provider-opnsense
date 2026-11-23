@@ -60,6 +60,7 @@ func testAccAssignmentResourceConfig(description string, mtu int, blockBogons bo
 	return fmt.Sprintf(`
 resource "opnsense_interfaces_vlan" "test" {
   tag         = 3998
+  device      = "vlan0.3998"
   description = "tf assignment test"
   parent      = "vtnet0"
 }
