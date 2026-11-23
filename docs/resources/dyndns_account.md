@@ -39,6 +39,7 @@ resource "opnsense_dyndns_account" "desec" {
 
 ### Required
 
+- `check_ip` (String) Method used to determine the current IP address, e.g. `web_icanhazip`, `web_akamai` or `if` (use the interface address).
 - `hostnames` (Set of String) Set of hostnames to update.
 - `service` (String) Dynamic DNS service, e.g. `desec-v4`, `cloudflare` or `custom`. The available services depend on `backend` in `opnsense_dyndns_settings`.
 
@@ -46,7 +47,6 @@ resource "opnsense_dyndns_account" "desec" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `check_ip` (String) Method used to determine the current IP address, e.g. `web_dyndns`, `web_akamai` or `if` (use the interface address). Defaults to `"web_dyndns"`.
 - `check_ip_timeout` (Number) Timeout in seconds for the IP check, between 10 and 60. Defaults to `10`.
 - `description` (String) Optional description here for your reference (not parsed).
 - `dyn_ipv6_host` (String) Host part to append to the dynamic IPv6 prefix (e.g. `::1`), for services that need a host address.

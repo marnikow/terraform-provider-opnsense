@@ -20,7 +20,7 @@ func TestAccDyndnsAccountResource(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("opnsense_dyndns_account.test", "id"),
 					resource.TestCheckResourceAttr("opnsense_dyndns_account.test", "service", "custom"),
-					resource.TestCheckResourceAttr("opnsense_dyndns_account.test", "check_ip", "web_dyndns"),
+					resource.TestCheckResourceAttr("opnsense_dyndns_account.test", "check_ip", "web_icanhazip"),
 					resource.TestCheckNoResourceAttr("opnsense_dyndns_account.test", "password_wo"),
 					resource.TestCheckResourceAttr("data.opnsense_dyndns_account.test", "description", "tf test account"),
 				),
@@ -49,6 +49,7 @@ resource "opnsense_dyndns_account" "test" {
   service             = "custom"
   protocol            = "dyndns2"
   server              = "dyndns.example.com"
+  check_ip            = "web_icanhazip"
   username            = "tf-test"
   password_wo         = "tf-test-password-%[2]d"
   password_wo_version = %[2]d
