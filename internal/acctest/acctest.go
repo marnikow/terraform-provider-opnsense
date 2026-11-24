@@ -206,3 +206,88 @@ func MdnsRepeaterPreCheck(t *testing.T) {
 		t.Skip("os-mdns-repeater plugin not installed (GET /api/mdnsrepeater/settings/get did not return 200)")
 	}
 }
+
+// DnsmasqPreCheck runs Dnsmasq for the duration of the test. On 26.7 every
+// Dnsmasq reconfigure fails while the service is disabled (stopping a service
+// that is not running answers "Error (1)"), so the host, tag, range and option
+// resources need it running. DNS uses port 53053 so Unbound keeps port 53, and
+// DHCP is off on wan so test ranges never serve the VM's network. The cleanup
+// disables Dnsmasq again.
+func DnsmasqPreCheck(t *testing.T) {
+	t.Helper()
+	AccPreCheck(t)
+
+	if err := setDnsmasqSettings(map[string]any{
+		"enable": "1", "port": "53053", "dhcp": map[string]any{"no_interface": "wan"},
+	}); err != nil {
+		t.Fatalf("DnsmasqPreCheck: failed to enable dnsmasq: %s", err)
+	}
+
+	t.Cleanup(func() {
+		if err := setDnsmasqSettings(map[string]any{
+			"enable": "0", "port": "", "dhcp": map[string]any{"no_interface": ""},
+		}); err != nil {
+			t.Logf("DnsmasqPreCheck cleanup: failed to disable dnsmasq: %s", err)
+		}
+	})
+}
+
+// setDnsmasqSettings saves the given general settings and reconfigures Dnsmasq.
+func setDnsmasqSettings(settings map[string]any) error {
+	var saved struct {
+		Result string `json:"result"`
+	}
+	if err := postJSON("/api/dnsmasq/settings/set", map[string]any{"dnsmasq": settings}, &saved); err != nil {
+		return err
+	}
+	if saved.Result != "saved" {
+		return fmt.Errorf("unexpected result: %q", saved.Result)
+	}
+
+	var reconfigured struct {
+		Status string `json:"status"`
+	}
+	if err := postJSON("/api/dnsmasq/service/reconfigure", map[string]any{}, &reconfigured); err != nil {
+		return err
+	}
+	if reconfigured.Status != "ok" {
+		return fmt.Errorf("reconfigure: unexpected status: %q", reconfigured.Status)
+	}
+	return nil
+}
+
+// postJSON POSTs body to the given API path and decodes the response into out.
+func postJSON(apiPath string, body any, out any) error {
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return fmt.Errorf("marshal: %w", err)
+	}
+
+	req, err := http.NewRequest(http.MethodPost, os.Getenv("OPNSENSE_URI")+apiPath, bytes.NewReader(payload))
+	if err != nil {
+		return fmt.Errorf("new request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString(
+		[]byte(os.Getenv("OPNSENSE_API_KEY")+":"+os.Getenv("OPNSENSE_API_SECRET"))))
+
+	client := &http.Client{Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{
+			InsecureSkipVerify: os.Getenv("OPNSENSE_ALLOW_INSECURE") == "true",
+		},
+	}}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("%s: %w", apiPath, err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: unexpected status: %d", apiPath, resp.StatusCode)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("%s: decode response: %w", apiPath, err)
+	}
+	return nil
+}

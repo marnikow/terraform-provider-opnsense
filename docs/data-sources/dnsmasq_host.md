@@ -29,6 +29,7 @@ Configure hosts override for dnsmasq.
 - `ip_addresses` (Set of String) IP addresses of the host.
 - `is_ignored` (Boolean) Whether DHCP packet is ignored for this host.
 - `is_local_domain` (Boolean) Whether this is a local domain.
+- `lease_time` (Number) Lease time in seconds for this host (`-1` when unset).
 - `tag` (String) UUID of the dnsmasq tag associated with this host.
 
 

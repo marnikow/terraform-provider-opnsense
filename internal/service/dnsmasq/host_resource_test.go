@@ -11,7 +11,7 @@ import (
 
 func TestAccDnsmasqHostResource(t *testing.T) {
 	resource.Test(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		PreCheck:                 func() { acctest.DnsmasqPreCheck(t) },
 		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			// Create and Read testing
@@ -19,6 +19,7 @@ func TestAccDnsmasqHostResource(t *testing.T) {
 				Config: testAccDnsmasqHostResourceConfig("testhost", "192.168.1.100", ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "hostname", "testhost"),
+					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "lease_time", "-1"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "ip_addresses.#", "1"),
 					resource.TestCheckTypeSetElemAttr("opnsense_dnsmasq_host.test", "ip_addresses.*", "192.168.1.100"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "is_local_domain", "false"),
@@ -49,7 +50,7 @@ func TestAccDnsmasqHostResource(t *testing.T) {
 
 func TestAccDnsmasqHostResource_MultipleIPs(t *testing.T) {
 	resource.Test(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		PreCheck:                 func() { acctest.DnsmasqPreCheck(t) },
 		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
@@ -68,7 +69,7 @@ func TestAccDnsmasqHostResource_MultipleIPs(t *testing.T) {
 
 func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 	resource.Test(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccPreCheck(t) },
+		PreCheck:                 func() { acctest.DnsmasqPreCheck(t) },
 		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			// Create and Read with all optional fields
@@ -102,6 +103,7 @@ func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "client_id", "00:03:00:01:aa:bb:cc:dd:ee:ff"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "description", "Test description"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "comment", "Test comment"),
+					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "lease_time", "3600"),
 					resource.TestCheckResourceAttrSet("opnsense_dnsmasq_host.test", "id"),
 				),
 			},
@@ -137,6 +139,7 @@ func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 					resource.TestCheckTypeSetElemAttr("opnsense_dnsmasq_host.test", "hardware_addresses.*", "11:22:33:44:55:66"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "description", "Updated description"),
 					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "comment", "Updated comment"),
+					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "lease_time", "0"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
@@ -181,6 +184,12 @@ func testAccDnsmasqHostResourceConfigOptional(
 	if len(cnameRecords) > 0 {
 		cnameRecordsLine = fmt.Sprintf("  cname_records       = [\"%s\"]\n", strings.Join(cnameRecords, `", "`))
 	}
+	// The create step uses a lease time of an hour, the update step (which
+	// ignores the host) an infinite one.
+	leaseTime := 3600
+	if isIgnored {
+		leaseTime = 0
+	}
 	hwAddressesLine := ""
 	if len(hwAddresses) > 0 {
 		hwAddressesLine = fmt.Sprintf("  hardware_addresses  = [\"%s\"]\n", strings.Join(hwAddresses, `", "`))
@@ -195,6 +204,7 @@ resource "opnsense_dnsmasq_host" "test" {
 %[6]s%[7]s%[8]s  client_id       = %[9]q
   description     = %[10]q
   comment         = %[11]q
+  lease_time      = %[12]d
 }
-`, hostname, domain, isLocalDomain, isIgnored, ip, aliasRecordsLine, cnameRecordsLine, hwAddressesLine, clientID, description, comment)
+`, hostname, domain, isLocalDomain, isIgnored, ip, aliasRecordsLine, cnameRecordsLine, hwAddressesLine, clientID, description, comment, leaseTime)
 }

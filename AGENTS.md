@@ -177,6 +177,8 @@ Each test must cover Create, Read, Update, Delete (automatic), and ImportState.
 
 The CI VM runs a stock OPNsense image without plugins. Tests for plugin-backed services or for features that only exist on newer OPNsense releases must skip cleanly via a pre-check in `internal/acctest` that probes the API (`endpointAvailable`), e.g. `acctest.BindPreCheck` (os-bind plugin) and `acctest.KeaDdnsPreCheck` (Kea DDNS, `/api/kea/ddns/*`). Use them as the `PreCheck` of the test case.
 
+`acctest.DnsmasqPreCheck` is a different kind of pre-check: it runs Dnsmasq (DNS on port 53053, DHCP off on `wan`) for the duration of the test and disables it on cleanup. On 26.7, every Dnsmasq reconfigure fails with `Service "dnsmasq" failed to stop` while the service is disabled. That makes every host, tag, range and option write fail, so those tests need it. `opnsense_dnsmasq_settings` manages the service itself and uses `AccPreCheck`.
+
 ### Documentation Generation
 
 Docs in `docs/` are auto-generated from schema `MarkdownDescription` fields via `tfplugindocs` (triggered by `//go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs` in `main.go`). Always run `make docs` and commit the result after schema changes.

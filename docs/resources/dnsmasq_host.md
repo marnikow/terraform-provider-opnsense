@@ -30,6 +30,7 @@ resource "opnsense_dnsmasq_host" "test_xl" {
   ip_addresses      = ["10.8.2.1", "::10"]
   hardware_addresses = ["00:25:96:12:34:55"]
   client_id         = "01:02:f3"
+  lease_time        = 86400
   is_ignored        = false
   comment           = "This is a test host"
   description       = "Test host"
@@ -55,6 +56,7 @@ resource "opnsense_dnsmasq_host" "test_xl" {
 - `hardware_addresses` (Set of String) Hardware addresses of the host.
 - `is_ignored` (Boolean) Whether DHCP packet is ignored for this host.
 - `is_local_domain` (Boolean) Whether this is a local domain.
+- `lease_time` (Number) How long the address (lease) given out to this host is valid, in seconds. `0` is infinite. When unset, the lease time of the range is used. Set to `-1` to leave unset. Defaults to `-1`.
 - `tag` (String) UUID of the dnsmasq tag to associate with this host. Defaults to `""`.
 
 ### Read-Only
