@@ -207,6 +207,16 @@ func MdnsRepeaterPreCheck(t *testing.T) {
 	}
 }
 
+// RadvdPreCheck skips the test when the OPNsense version has no Router
+// Advertisements API (/api/radvd/*).
+func RadvdPreCheck(t *testing.T) {
+	t.Helper()
+	AccPreCheck(t)
+	if !endpointAvailable(t, "/api/radvd/settings/search_entry") {
+		t.Skip("Router Advertisements API not supported by this OPNsense version (GET /api/radvd/settings/search_entry did not return 200)")
+	}
+}
+
 // DnsmasqPreCheck runs Dnsmasq for the duration of the test. On 26.7 every
 // Dnsmasq reconfigure fails while the service is disabled (stopping a service
 // that is not running answers "Error (1)"), so the host, tag, range and option

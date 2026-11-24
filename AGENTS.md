@@ -74,6 +74,8 @@ A provider service does not have to match the opnsense-go package one-to-one: `o
 
 Not every resource is keyed by a UUID: `opnsense_interfaces_assignment` uses the interface identifier (`wan`, `lan`, `optN`) as `id` and import ID, because `/api/interfaces/assignment/*` addresses items by identifier and `add_item` returns the new `optN`.
 
+`opnsense_radvd_entry` keeps the UUID as `id`, but its import ID (and the data source lookup) can also be the interface identifier: OPNsense allows one router advertisement entry per interface, so the resource searches the entries for it.
+
 ### Adding a New Service
 
 1. Create `internal/service/<newservice>/` with all resource files plus `exports.go`
@@ -175,7 +177,9 @@ Each test must cover Create, Read, Update, Delete (automatic), and ImportState.
 
 ### Optional Features and Plugins in Acceptance Tests
 
-The CI VM runs a stock OPNsense image without plugins. Tests for plugin-backed services or for features that only exist on newer OPNsense releases must skip cleanly via a pre-check in `internal/acctest` that probes the API (`endpointAvailable`), e.g. `acctest.BindPreCheck` (os-bind plugin) and `acctest.KeaDdnsPreCheck` (Kea DDNS, `/api/kea/ddns/*`). Use them as the `PreCheck` of the test case.
+The CI VM runs a stock OPNsense image without plugins. Tests for plugin-backed services or for features that only exist on newer OPNsense releases must skip cleanly via a pre-check in `internal/acctest` that probes the API (`endpointAvailable`), e.g. `acctest.BindPreCheck` (os-bind plugin), `acctest.KeaDdnsPreCheck` (Kea DDNS, `/api/kea/ddns/*`) and `acctest.RadvdPreCheck` (Router Advertisements, `/api/radvd/*`). Use them as the `PreCheck` of the test case.
+
+Never let a test send router advertisements or serve DHCP on `wan`: the test VM's wan is often on a real network. The radvd test keeps its `wan` entry disabled, and `DnsmasqPreCheck` turns DHCP off on `wan`.
 
 `acctest.DnsmasqPreCheck` is a different kind of pre-check: it runs Dnsmasq (DNS on port 53053, DHCP off on `wan`) for the duration of the test and disables it on cleanup. On 26.7, every Dnsmasq reconfigure fails with `Service "dnsmasq" failed to stop` while the service is disabled. That makes every host, tag, range and option write fail, so those tests need it. `opnsense_dnsmasq_settings` manages the service itself and uses `AccPreCheck`.
 

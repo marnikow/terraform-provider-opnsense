@@ -19,6 +19,7 @@ import (
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/mdnsrepeater"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/openvpn"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/quagga"
+	"github.com/browningluke/terraform-provider-opnsense/internal/service/radvd"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/routes"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/routing"
 	"github.com/browningluke/terraform-provider-opnsense/internal/service/syslog"
@@ -310,6 +311,7 @@ func (p *opnsenseProvider) Resources(ctx context.Context) []func() resource.Reso
 		mdnsrepeater.Resources(ctx),
 		openvpn.Resources(ctx),
 		quagga.Resources(ctx),
+		radvd.Resources(ctx),
 		routes.Resources(ctx),
 		routing.Resources(ctx),
 		syslog.Resources(ctx),
@@ -341,6 +343,7 @@ func (p *opnsenseProvider) DataSources(ctx context.Context) []func() datasource.
 		mdnsrepeater.DataSources(ctx),
 		openvpn.DataSources(ctx),
 		quagga.DataSources(ctx),
+		radvd.DataSources(ctx),
 		routes.DataSources(ctx),
 		routing.DataSources(ctx),
 		syslog.DataSources(ctx),
