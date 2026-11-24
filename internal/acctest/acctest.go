@@ -196,3 +196,13 @@ func KeaDdnsPreCheck(t *testing.T) {
 		t.Skip("Kea DDNS not supported by this OPNsense version (GET /api/kea/ddns/get did not return 200)")
 	}
 }
+
+// MdnsRepeaterPreCheck skips the test when the os-mdns-repeater plugin is not
+// installed.
+func MdnsRepeaterPreCheck(t *testing.T) {
+	t.Helper()
+	AccPreCheck(t)
+	if !endpointAvailable(t, "/api/mdnsrepeater/settings/get") {
+		t.Skip("os-mdns-repeater plugin not installed (GET /api/mdnsrepeater/settings/get did not return 200)")
+	}
+}

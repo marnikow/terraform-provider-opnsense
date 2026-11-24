@@ -64,7 +64,7 @@ jobs:
               "unbound": ["unbound"],
               "ipsec": ["ipsec"],
               "other": ["bind", "cron", "diagnostics", "dnsmasq", "dyndns", "hostdiscovery", "interfaces", "kea",
-                        "openvpn", "quagga", "routes", "routing", "syslog", "system", "trust",
+                        "mdnsrepeater", "openvpn", "quagga", "routes", "routing", "syslog", "system", "trust",
                         "wireguard"],
           }
           # Non-service packages, tested with "other" on full-suite runs.
