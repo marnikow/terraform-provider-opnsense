@@ -67,6 +67,38 @@ func TestAccDnsmasqHostResource_MultipleIPs(t *testing.T) {
 	})
 }
 
+// A DHCP reservation on a network with a DHCPv6 constructor range: one IPv4
+// address plus an IPv6 suffix. Dnsmasq hands out <constructed prefix>::50 and
+// registers the AAAA with the lease; the suffix itself never becomes a record.
+func TestAccDnsmasqHostResource_IPv6Suffix(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.DnsmasqPreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: `
+resource "opnsense_dnsmasq_host" "test" {
+  hostname           = "v6suffixhost"
+  domain             = "example.com"
+  ip_addresses       = ["192.0.2.50", "::50"]
+  hardware_addresses = ["02:00:00:00:00:50"]
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_dnsmasq_host.test", "ip_addresses.#", "2"),
+					resource.TestCheckTypeSetElemAttr("opnsense_dnsmasq_host.test", "ip_addresses.*", "192.0.2.50"),
+					resource.TestCheckTypeSetElemAttr("opnsense_dnsmasq_host.test", "ip_addresses.*", "::50"),
+				),
+			},
+			{
+				ResourceName:      "opnsense_dnsmasq_host.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func TestAccDnsmasqHostResource_WithOptionalFields(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { acctest.DnsmasqPreCheck(t) },
