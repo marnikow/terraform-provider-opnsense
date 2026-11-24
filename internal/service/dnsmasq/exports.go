@@ -12,6 +12,7 @@ func Resources(ctx context.Context) []func() resource.Resource {
 		NewHostResource,
 		newSettingsResource,
 		newTagResource,
+		newRangeResource,
 	}
 }
 
@@ -20,5 +21,6 @@ func DataSources(ctx context.Context) []func() datasource.DataSource {
 		newClientDataSource,
 		newSettingsDataSource,
 		newTagDataSource,
+		newRangeDataSource,
 	}
 }
