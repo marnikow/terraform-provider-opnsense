@@ -197,6 +197,16 @@ func KeaDdnsPreCheck(t *testing.T) {
 	}
 }
 
+// NodeExporterPreCheck skips the test when the os-node_exporter plugin is not
+// installed.
+func NodeExporterPreCheck(t *testing.T) {
+	t.Helper()
+	AccPreCheck(t)
+	if !endpointAvailable(t, "/api/nodeexporter/general/get") {
+		t.Skip("os-node_exporter plugin not installed (GET /api/nodeexporter/general/get did not return 200)")
+	}
+}
+
 // MdnsRepeaterPreCheck skips the test when the os-mdns-repeater plugin is not
 // installed.
 func MdnsRepeaterPreCheck(t *testing.T) {
