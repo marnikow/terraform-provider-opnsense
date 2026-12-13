@@ -137,6 +137,10 @@ if d.Enabled == "" {
 
 `internal/service/routes/route_schema.go` is the reference example. Cover both response shapes with unit tests (see `route_schema_test.go`) — CI only runs against one OPNsense version.
 
+### Custom Validators (`internal/validators/`)
+
+- `validators.RequiredWhenBool(path, value)` (string): the attribute must be non-empty when the bool at `path` equals `value`. Example: a Kea DHCPv6 `subnet` is required unless `dynamic_prefix` is enabled.
+
 ### Schema Documentation
 
 - Source `MarkdownDescription` text from the OPNsense UI help text for that field
