@@ -81,7 +81,7 @@ jobs:
               "ipsec": ["ipsec"],
               "other": ["auth", "bind", "captiveportal", "core", "cron", "dhcrelay",
                         "diagnostics", "dnsmasq", "dyndns", "haproxy", "hostdiscovery", "interfaces", "kea",
-                        "monit", "nodeexporter", "openvpn", "quagga", "radvd", "routes", "routing", "syslog",
+                        "mdnsrepeater", "monit", "nodeexporter", "openvpn", "quagga", "radvd", "routes", "routing", "syslog",
                         "trafficshaper", "trust", "wireguard"],
           }
           # Non-service packages, tested with "other" on full-suite runs.
